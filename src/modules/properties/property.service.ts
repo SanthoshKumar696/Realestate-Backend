@@ -1,0 +1,315 @@
+import { ListingStatus, Prisma } from "@prisma/client";
+import { localMediaStorage } from "../../services/local-media-storage.service";
+import { HttpError } from "../../utils/http-error";
+import {
+  PropertyDetailRecord,
+  propertyRepository,
+} from "./property.repository";
+import {
+  CreatePropertyInput,
+  PropertyDetailsInput,
+  PropertySearchInput,
+  UpdatePropertyInput,
+} from "./property.validation";
+
+type DetailKind = "apartment" | "house" | "land" | "agricultural" | "commercial" | "industrial";
+const detailsFor = (category: string, type: string): DetailKind | undefined => {
+  if (category === "residential") {
+    return type === "apartment" || type === "flat" ? "apartment" : "house";
+  }
+  if (category === "land") {
+    return type === "agricultural-land" || type === "farm-land"
+      ? "agricultural"
+      : "land";
+  }
+  if (category === "commercial") return "commercial";
+  if (category === "industrial") return "industrial";
+  return undefined;
+};
+
+const detailFields: Record<DetailKind, readonly (keyof PropertyDetailsInput)[]> = {
+  apartment: [
+    "bhk", "bedrooms", "bathrooms", "balconies", "floorNumber", "totalFloors",
+    "carpetAreaSquareMeters", "builtUpAreaSquareMeters", "superBuiltUpAreaSquareMeters",
+    "furnishing", "parkingSpaces", "buildingAgeYears", "maintenanceCharges",
+    "apartmentName", "lift", "facing",
+  ],
+  house: [
+    "bhk", "bedrooms", "bathrooms", "totalFloors", "plotAreaSquareMeters",
+    "builtUpAreaSquareMeters", "parkingSpaces", "furnishing", "constructionYear",
+    "propertyAgeYears", "waterSource", "facing", "boundaryWall",
+  ],
+  land: [
+    "plotDimensions", "plotWidthMeters", "plotLengthMeters", "surveyNumber",
+    "subdivisionNumber", "layoutName", "roadWidthMeters", "facing", "cornerPlot",
+    "boundaryWall", "approvalStatus", "waterAvailable", "electricityAvailable",
+  ],
+  agricultural: [
+    "surveyNumber", "soilType", "irrigation", "waterSource", "borewell",
+    "electricityAvailable", "cropInformation", "roadAccess", "landClassification",
+  ],
+  commercial: [
+    "commercialType", "carpetAreaSquareMeters", "builtUpAreaSquareMeters",
+    "floorNumber", "totalFloors", "parkingSpaces", "furnishing", "washrooms",
+    "powerCapacityKw", "suitableBusinessType",
+  ],
+  industrial: [
+    "landAreaSquareMeters", "builtUpAreaSquareMeters", "powerCapacityKw",
+    "truckAccess", "loadingFacilities", "ceilingHeightMeters", "roadWidthMeters",
+    "waterSupply", "industrialUsage",
+  ],
+};
+
+const validateDetails = (kind: DetailKind, details: PropertyDetailsInput): void => {
+  const allowedFields = new Set<string>(detailFields[kind]);
+  const unexpected = Object.keys(details).filter(
+    (field) => !allowedFields.has(field)
+  );
+  if (unexpected.length) {
+    throw new HttpError(
+      400,
+      `Fields not valid for this property type: ${unexpected.join(", ")}`
+    );
+  }
+};
+
+const toDetailRecord = (
+  kind: DetailKind,
+  details: PropertyDetailsInput
+): PropertyDetailRecord => {
+  validateDetails(kind, details);
+
+  switch (kind) {
+    case "apartment": {
+      const data: Prisma.ApartmentDetailsCreateWithoutPropertyInput = {
+        bhk: details.bhk,
+        bedrooms: details.bedrooms,
+        bathrooms: details.bathrooms,
+        balconies: details.balconies,
+        floorNumber: details.floorNumber,
+        totalFloors: details.totalFloors,
+        carpetAreaSquareMeters: details.carpetAreaSquareMeters,
+        builtUpAreaSquareMeters: details.builtUpAreaSquareMeters,
+        superBuiltUpAreaSquareMeters: details.superBuiltUpAreaSquareMeters,
+        furnishing: details.furnishing,
+        parkingSpaces: details.parkingSpaces,
+        buildingAgeYears: details.buildingAgeYears,
+        maintenanceCharges: details.maintenanceCharges,
+        apartmentName: details.apartmentName,
+        lift: details.lift,
+        facing: details.facing,
+      };
+      return { kind, data };
+    }
+    case "house": {
+      const data: Prisma.HouseDetailsCreateWithoutPropertyInput = {
+        bhk: details.bhk,
+        bedrooms: details.bedrooms,
+        bathrooms: details.bathrooms,
+        totalFloors: details.totalFloors,
+        plotAreaSquareMeters: details.plotAreaSquareMeters,
+        builtUpAreaSquareMeters: details.builtUpAreaSquareMeters,
+        parkingSpaces: details.parkingSpaces,
+        furnishing: details.furnishing,
+        constructionYear: details.constructionYear,
+        propertyAgeYears: details.propertyAgeYears,
+        waterSource: details.waterSource,
+        facing: details.facing,
+        boundaryWall: details.boundaryWall,
+      };
+      return { kind, data };
+    }
+    case "land": {
+      const data: Prisma.LandDetailsCreateWithoutPropertyInput = {
+        plotDimensions: details.plotDimensions,
+        plotWidthMeters: details.plotWidthMeters,
+        plotLengthMeters: details.plotLengthMeters,
+        surveyNumber: details.surveyNumber,
+        subdivisionNumber: details.subdivisionNumber,
+        layoutName: details.layoutName,
+        roadWidthMeters: details.roadWidthMeters,
+        facing: details.facing,
+        cornerPlot: details.cornerPlot,
+        boundaryWall: details.boundaryWall,
+        approvalStatus: details.approvalStatus,
+        waterAvailable: details.waterAvailable,
+        electricityAvailable: details.electricityAvailable,
+      };
+      return { kind, data };
+    }
+    case "agricultural": {
+      const data: Prisma.AgriculturalDetailsCreateWithoutPropertyInput = {
+        surveyNumber: details.surveyNumber,
+        soilType: details.soilType,
+        irrigation: details.irrigation,
+        waterSource: details.waterSource,
+        borewell: details.borewell,
+        electricityAvailable: details.electricityAvailable,
+        cropInformation: details.cropInformation,
+        roadAccess: details.roadAccess,
+        landClassification: details.landClassification,
+      };
+      return { kind, data };
+    }
+    case "commercial": {
+      const data: Prisma.CommercialDetailsCreateWithoutPropertyInput = {
+        commercialType: details.commercialType,
+        carpetAreaSquareMeters: details.carpetAreaSquareMeters,
+        builtUpAreaSquareMeters: details.builtUpAreaSquareMeters,
+        floorNumber: details.floorNumber,
+        totalFloors: details.totalFloors,
+        parkingSpaces: details.parkingSpaces,
+        furnishing: details.furnishing,
+        washrooms: details.washrooms,
+        powerCapacityKw: details.powerCapacityKw,
+        suitableBusinessType: details.suitableBusinessType,
+      };
+      return { kind, data };
+    }
+    case "industrial": {
+      const data: Prisma.IndustrialDetailsCreateWithoutPropertyInput = {
+        landAreaSquareMeters: details.landAreaSquareMeters,
+        builtUpAreaSquareMeters: details.builtUpAreaSquareMeters,
+        powerCapacityKw: details.powerCapacityKw,
+        truckAccess: details.truckAccess,
+        loadingFacilities: details.loadingFacilities,
+        ceilingHeightMeters: details.ceilingHeightMeters,
+        roadWidthMeters: details.roadWidthMeters,
+        waterSupply: details.waterSupply,
+        industrialUsage: details.industrialUsage,
+      };
+      return { kind, data };
+    }
+  }
+};
+
+const resolveType = async (categoryName: string, typeName: string) => {
+  const type = await propertyRepository.findType(categoryName, typeName);
+  if (!type) {
+    throw new HttpError(400, "Unknown categoryName or typeName");
+  }
+  return type;
+};
+
+export const propertyService = {
+  listCategories() {
+    return propertyRepository.listCategories();
+  },
+
+  search(input: PropertySearchInput) {
+    return propertyRepository.search(input);
+  },
+
+  async getPublic(id: string) {
+    const property = await propertyRepository.findPublicById(id);
+    if (!property) {
+      throw new HttpError(404, "Property not found");
+    }
+    return property;
+  },
+
+  async create(ownerId: string, input: CreatePropertyInput) {
+    const propertyType = await resolveType(input.categoryName, input.typeName);
+    const kind = detailsFor(propertyType.category.slug, propertyType.slug);
+    if (!kind) {
+      if (Object.keys(input.details).length) {
+        throw new HttpError(400, "Property-specific details are not defined for this category");
+      }
+      throw new HttpError(400, "Property type is not supported");
+    }
+    return propertyRepository.create(
+      ownerId,
+      propertyType.categoryId,
+      propertyType.id,
+      input,
+      toDetailRecord(kind, input.details)
+    );
+  },
+
+  listOwned(ownerId: string, includeArchived: boolean) {
+    return propertyRepository.listOwned(ownerId, includeArchived);
+  },
+
+  async getOwned(ownerId: string, id: string) {
+    const property = await propertyRepository.findOwned(ownerId, id);
+    if (!property) {
+      throw new HttpError(404, "Property not found");
+    }
+    return property;
+  },
+
+  async update(ownerId: string, id: string, input: UpdatePropertyInput) {
+    const property = await propertyRepository.findOwned(ownerId, id);
+    if (!property || property.lifecycle === "ARCHIVED") {
+      throw new HttpError(404, "Property not found");
+    }
+    let detail: PropertyDetailRecord | undefined;
+    if (input.details) {
+      const kind = detailsFor(property.category.slug, property.type.slug);
+      if (!kind) {
+        throw new HttpError(400, "Property-specific details are not defined for this category");
+      }
+      detail = toDetailRecord(kind, input.details);
+    }
+    const storedKeysToRemove =
+      input.media === undefined
+        ? []
+        : property.media.flatMap((media) =>
+            media.storageKey ? [media.storageKey] : []
+          );
+    const updatedProperty = await propertyRepository.update(
+      ownerId,
+      id,
+      input,
+      detail
+    );
+    await Promise.all(
+      storedKeysToRemove.map((storageKey) => localMediaStorage.remove(storageKey))
+    );
+    return updatedProperty;
+  },
+
+  async changeListingStatus(ownerId: string, id: string, status: ListingStatus) {
+    const property = await propertyRepository.findOwned(ownerId, id);
+    if (!property || property.lifecycle === "ARCHIVED" || !property.listing) {
+      throw new HttpError(404, "Property not found");
+    }
+
+    const transitions: Record<ListingStatus, ListingStatus[]> = {
+      DRAFT: [ListingStatus.PUBLISHED],
+      PUBLISHED: [
+        ListingStatus.PAUSED,
+        ListingStatus.SOLD,
+        ListingStatus.RENTED,
+        ListingStatus.LEASED,
+      ],
+      PAUSED: [
+        ListingStatus.PUBLISHED,
+        ListingStatus.SOLD,
+        ListingStatus.RENTED,
+        ListingStatus.LEASED,
+      ],
+      SOLD: [],
+      RENTED: [],
+      LEASED: [],
+    };
+    if (!transitions[property.listing.status].includes(status)) {
+      throw new HttpError(
+        409,
+        `Cannot change listing status from ${property.listing.status} to ${status}`
+      );
+    }
+    if (
+      (status === ListingStatus.SOLD && property.purpose !== "SALE") ||
+      (status === ListingStatus.RENTED && property.purpose !== "RENT") ||
+      (status === ListingStatus.LEASED && property.purpose !== "LEASE")
+    ) {
+      throw new HttpError(409, `Listing purpose does not allow status ${status}`);
+    }
+    return propertyRepository.updateListingStatus(ownerId, id, status);
+  },
+
+  archive(ownerId: string, id: string) {
+    return propertyRepository.archive(ownerId, id);
+  },
+};

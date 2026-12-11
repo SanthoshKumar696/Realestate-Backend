@@ -1,0 +1,435 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AreaUnit {
+  SQ_METER
+  SQ_FEET
+  ACRE
+  CENT
+  GROUND
+  HECTARE
+}
+
+enum PropertyPurpose {
+  SALE
+  RENT
+  LEASE
+}
+
+enum PropertyLifecycle {
+  ACTIVE
+  ARCHIVED
+}
+
+enum ListingStatus {
+  DRAFT
+  PUBLISHED
+  PAUSED
+  SOLD
+  RENTED
+  LEASED
+}
+
+enum AvailabilityStatus {
+  AVAILABLE
+  UNDER_OFFER
+  UNAVAILABLE
+}
+
+enum MediaType {
+  IMAGE
+  VIDEO
+}
+
+enum PropertyDocumentType {
+  TITLE_DEED
+  TAX_RECEIPT
+  APPROVAL
+  NO_OBJECTION_CERTIFICATE
+  ENCUMBRANCE_CERTIFICATE
+  FLOOR_PLAN
+  OTHER
+}
+
+enum PropertyReportReason {
+  INACCURATE_INFORMATION
+  SUSPECTED_FRAUD
+  DUPLICATE_LISTING
+  INAPPROPRIATE_CONTENT
+  PROPERTY_UNAVAILABLE
+  OTHER
+}
+
+enum PropertyReportStatus {
+  PENDING
+  REVIEWED
+  DISMISSED
+  ACTIONED
+}
+
+enum Furnishing {
+  UNFURNISHED
+  SEMI_FURNISHED
+  FURNISHED
+}
+
+enum RentPeriod {
+  DAILY
+  WEEKLY
+  MONTHLY
+  YEARLY
+}
+
+enum AccountStatus {
+  ACTIVE
+  DEACTIVATED
+}
+
+enum UserRole {
+  BUYER
+  SELLER
+}
+
+model User {
+  id                  String               @id @default(uuid()) @db.Uuid
+  email               String               @unique @db.VarChar(320)
+  phone               String               @unique @db.VarChar(20)
+  passwordHash        String               @db.VarChar(255)
+  role                UserRole             @default(SELLER)
+  accountStatus       AccountStatus        @default(ACTIVE)
+  tokenVersion        Int                  @default(0)
+  profile             UserProfile?
+  refreshTokens       RefreshToken[]
+  passwordResetTokens PasswordResetToken[]
+  properties          Property[]
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+
+  @@index([accountStatus])
+}
+
+model UserProfile {
+  userId          String   @id @db.Uuid
+  name            String   @db.VarChar(120)
+  address         String?  @db.VarChar(300)
+  state           String?  @db.VarChar(100)
+  district        String?  @db.VarChar(100)
+  city            String?  @db.VarChar(100)
+  pincode         String?  @db.VarChar(10)
+  profileImageUrl String?  @db.VarChar(2048)
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique @db.VarChar(64)
+  expiresAt DateTime
+  revokedAt DateTime?
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now())
+
+  @@index([userId, expiresAt])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique @db.VarChar(64)
+  expiresAt DateTime
+  usedAt    DateTime?
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now())
+
+  @@index([userId, expiresAt])
+}
+
+model PropertyCategory {
+  id         String         @id @default(uuid()) @db.Uuid
+  slug       String         @unique @db.VarChar(80)
+  name       String         @db.VarChar(100)
+  types      PropertyType[]
+  properties Property[]
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+}
+
+model PropertyType {
+  id         String           @id @default(uuid()) @db.Uuid
+  categoryId String           @db.Uuid
+  slug       String           @db.VarChar(80)
+  name       String           @db.VarChar(100)
+  category   PropertyCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  properties Property[]
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+
+  @@unique([categoryId, slug])
+  @@index([categoryId])
+}
+
+model Property {
+  id                  String               @id @default(uuid()) @db.Uuid
+  ownerId             String               @db.Uuid
+  categoryId          String               @db.Uuid
+  typeId              String               @db.Uuid
+  title               String               @db.VarChar(180)
+  description         String               @db.Text
+  purpose             PropertyPurpose
+  areaValue           Decimal              @db.Decimal(14, 4)
+  areaUnit            AreaUnit
+  areaSquareMeters    Decimal              @db.Decimal(18, 4)
+  lifecycle           PropertyLifecycle    @default(ACTIVE)
+  availability        AvailabilityStatus   @default(AVAILABLE)
+  owner               User                 @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  category            PropertyCategory     @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  type                PropertyType         @relation(fields: [typeId], references: [id], onDelete: Restrict)
+  pricing             PropertyPricing?
+  location            PropertyLocation?
+  listing             PropertyListing?
+  apartmentDetails    ApartmentDetails?
+  houseDetails        HouseDetails?
+  landDetails         LandDetails?
+  agriculturalDetails AgriculturalDetails?
+  commercialDetails   CommercialDetails?
+  industrialDetails   IndustrialDetails?
+  amenities           PropertyAmenity[]
+  media               PropertyMedia[]
+  documents           PropertyDocument[]
+  reports             PropertyReport[]
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+
+  @@index([ownerId, lifecycle, createdAt])
+  @@index([categoryId, typeId])
+  @@index([purpose, areaSquareMeters])
+}
+
+model PropertyPricing {
+  propertyId String   @id @db.Uuid
+  amount     Decimal  @db.Decimal(16, 2)
+  currency   String   @default("INR") @db.Char(3)
+  negotiable Boolean  @default(false)
+  rentPeriod RentPeriod?
+  deposit    Decimal? @db.Decimal(16, 2)
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([amount])
+}
+
+model PropertyLocation {
+  propertyId String   @id @db.Uuid
+  address    String   @db.VarChar(300)
+  country    String   @default("India") @db.VarChar(100)
+  state      String   @db.VarChar(100)
+  district   String   @db.VarChar(100)
+  city       String   @db.VarChar(100)
+  locality   String?  @db.VarChar(120)
+  pincode    String   @db.VarChar(10)
+  latitude   Decimal? @db.Decimal(10, 7)
+  longitude  Decimal? @db.Decimal(10, 7)
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([state, district, city])
+  @@index([pincode])
+}
+
+model PropertyListing {
+  id          String                 @id @default(uuid()) @db.Uuid
+  propertyId  String                 @unique @db.Uuid
+  status      ListingStatus          @default(DRAFT)
+  publishedAt DateTime?
+  property    Property               @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  history     ListingStatusHistory[]
+  createdAt   DateTime               @default(now())
+  updatedAt   DateTime               @updatedAt
+
+  @@index([status, publishedAt])
+}
+
+model ListingStatusHistory {
+  id        String          @id @default(uuid()) @db.Uuid
+  listingId String          @db.Uuid
+  from      ListingStatus?
+  to        ListingStatus
+  listing   PropertyListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  createdAt DateTime        @default(now())
+
+  @@index([listingId, createdAt])
+}
+
+model ApartmentDetails {
+  propertyId                   String      @id @db.Uuid
+  bhk                          Int?
+  bedrooms                     Int?
+  bathrooms                    Int?
+  balconies                    Int?
+  floorNumber                  Int?
+  totalFloors                  Int?
+  carpetAreaSquareMeters       Decimal?    @db.Decimal(14, 4)
+  builtUpAreaSquareMeters      Decimal?    @db.Decimal(14, 4)
+  superBuiltUpAreaSquareMeters Decimal?    @db.Decimal(14, 4)
+  furnishing                   Furnishing?
+  parkingSpaces                Int?
+  buildingAgeYears             Int?
+  maintenanceCharges           Decimal?    @db.Decimal(12, 2)
+  apartmentName                String?     @db.VarChar(120)
+  lift                         Boolean?
+  facing                       String?     @db.VarChar(30)
+  property                     Property    @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+}
+
+model HouseDetails {
+  propertyId              String      @id @db.Uuid
+  bhk                     Int?
+  bedrooms                Int?
+  bathrooms               Int?
+  totalFloors             Int?
+  plotAreaSquareMeters    Decimal?    @db.Decimal(14, 4)
+  builtUpAreaSquareMeters Decimal?    @db.Decimal(14, 4)
+  parkingSpaces           Int?
+  furnishing              Furnishing?
+  constructionYear        Int?
+  propertyAgeYears        Int?
+  waterSource             String?     @db.VarChar(100)
+  facing                  String?     @db.VarChar(30)
+  boundaryWall            Boolean?
+  property                Property    @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+}
+
+model LandDetails {
+  propertyId           String   @id @db.Uuid
+  plotDimensions       String?  @db.VarChar(100)
+  plotWidthMeters      Decimal? @db.Decimal(12, 4)
+  plotLengthMeters     Decimal? @db.Decimal(12, 4)
+  surveyNumber         String?  @db.VarChar(80)
+  subdivisionNumber    String?  @db.VarChar(80)
+  layoutName           String?  @db.VarChar(120)
+  roadWidthMeters      Decimal? @db.Decimal(10, 3)
+  facing               String?  @db.VarChar(30)
+  cornerPlot           Boolean?
+  boundaryWall         Boolean?
+  approvalStatus       String?  @db.VarChar(80)
+  waterAvailable       Boolean?
+  electricityAvailable Boolean?
+  property             Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+}
+
+model AgriculturalDetails {
+  propertyId           String   @id @db.Uuid
+  surveyNumber         String?  @db.VarChar(80)
+  soilType             String?  @db.VarChar(100)
+  irrigation           String?  @db.VarChar(120)
+  waterSource          String?  @db.VarChar(100)
+  borewell             Boolean?
+  electricityAvailable Boolean?
+  cropInformation      String?  @db.Text
+  roadAccess           String?  @db.VarChar(120)
+  landClassification   String?  @db.VarChar(100)
+  property             Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+}
+
+model CommercialDetails {
+  propertyId              String      @id @db.Uuid
+  commercialType          String?     @db.VarChar(80)
+  carpetAreaSquareMeters  Decimal?    @db.Decimal(14, 4)
+  builtUpAreaSquareMeters Decimal?    @db.Decimal(14, 4)
+  floorNumber             Int?
+  totalFloors             Int?
+  parkingSpaces           Int?
+  furnishing              Furnishing?
+  washrooms               Int?
+  powerCapacityKw         Decimal?    @db.Decimal(12, 3)
+  suitableBusinessType    String?     @db.VarChar(150)
+  property                Property    @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+}
+
+model IndustrialDetails {
+  propertyId              String   @id @db.Uuid
+  landAreaSquareMeters    Decimal? @db.Decimal(14, 4)
+  builtUpAreaSquareMeters Decimal? @db.Decimal(14, 4)
+  powerCapacityKw         Decimal? @db.Decimal(12, 3)
+  truckAccess             Boolean?
+  loadingFacilities       Boolean?
+  ceilingHeightMeters     Decimal? @db.Decimal(10, 3)
+  roadWidthMeters         Decimal? @db.Decimal(10, 3)
+  waterSupply             Boolean?
+  industrialUsage         String?  @db.VarChar(150)
+  property                Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+}
+
+model Amenity {
+  id            String            @id @default(uuid()) @db.Uuid
+  slug          String            @unique @db.VarChar(100)
+  name          String            @db.VarChar(100)
+  isActive      Boolean           @default(true)
+  propertyLinks PropertyAmenity[]
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  @@index([isActive, name])
+}
+
+model PropertyAmenity {
+  propertyId String   @db.Uuid
+  amenityId  String   @db.Uuid
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  amenity    Amenity  @relation(fields: [amenityId], references: [id], onDelete: Restrict)
+
+  @@id([propertyId, amenityId])
+  @@index([amenityId, propertyId])
+}
+
+model PropertyMedia {
+  id         String    @id @default(uuid()) @db.Uuid
+  propertyId String    @db.Uuid
+  type       MediaType
+  url        String    @db.VarChar(2048)
+  storageKey String?   @unique @db.VarChar(255)
+  mimeType   String?   @db.VarChar(100)
+  altText    String?   @db.VarChar(200)
+  sortOrder  Int       @default(0)
+  property   Property  @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  createdAt  DateTime  @default(now())
+
+  @@index([propertyId, sortOrder])
+}
+
+model PropertyDocument {
+  id           String               @id @default(uuid()) @db.Uuid
+  propertyId   String               @db.Uuid
+  documentType PropertyDocumentType
+  originalName String               @db.VarChar(255)
+  mimeType     String               @db.VarChar(100)
+  sizeBytes    Int
+  storageKey   String               @unique @db.VarChar(255)
+  property     Property             @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  createdAt    DateTime             @default(now())
+
+  @@index([propertyId, createdAt])
+}
+
+model PropertyReport {
+  id            String               @id @default(uuid()) @db.Uuid
+  propertyId    String               @db.Uuid
+  reason        PropertyReportReason
+  details       String?              @db.VarChar(2000)
+  reporterEmail String?              @db.VarChar(320)
+  status        PropertyReportStatus @default(PENDING)
+  property      Property             @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  createdAt     DateTime             @default(now())
+
+  @@index([propertyId, status, createdAt])
+}
