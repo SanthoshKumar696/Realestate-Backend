@@ -19,7 +19,7 @@ const createLimiter = (limit: number, windowMs: number) =>
     message: rateLimitedResponse,
   });
 
-export const registrationLimiter = createLimiter(5, 60 * 60 * 1000);
-export const loginLimiter = createLimiter(10, 15 * 60 * 1000);
-export const passwordRecoveryLimiter = createLimiter(5, 15 * 60 * 1000);
-export const propertyReportLimiter = createLimiter(5, 15 * 60 * 1000);
+export const registrationLimiter = createLimiter(500, 60 * 60 * 1000);
+export const loginLimiter = createLimiter(100, 15 * 60 * 1000);
+export const passwordRecoveryLimiter = createLimiter(500, 15 * 60 * 1000);
+export const propertyReportLimiter = createLimiter(500, 15 * 60 * 1000);
