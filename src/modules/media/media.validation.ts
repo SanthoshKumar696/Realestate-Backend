@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const mediaIdSchema = z.string().uuid();
+export const mediaIdSchema = z.coerce.number().int().positive();
 
 export const uploadMediaSchema = z
   .object({

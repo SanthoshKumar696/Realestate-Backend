@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const reportPropertyIdSchema = z.string().uuid();
+export const reportPropertyIdSchema = z.coerce.number().int().positive();
 
 export const createPropertyReportSchema = z
   .object({

@@ -1,11 +1,12 @@
 import { MediaType, Prisma } from "@prisma/client";
 import { prisma } from "../../config/database";
 import { HttpError } from "../../utils/http-error";
+import { env } from "../../config/env";
 import { lockPropertyRow } from "../properties/property-lock";
 import { MAX_PROPERTY_MEDIA_ITEMS } from "./media.constants";
 
 export const mediaRepository = {
-  findManageableProperty(ownerId: string, propertyId: string) {
+  findManageableProperty(ownerId: number, propertyId: number) {
     return prisma.property.findFirst({
       where: { id: propertyId, ownerId, lifecycle: "ACTIVE" },
       select: { id: true },
@@ -13,9 +14,8 @@ export const mediaRepository = {
   },
 
   createUploaded(input: {
-    id: string;
-    ownerId: string;
-    propertyId: string;
+    ownerId: number;
+    propertyId: number;
     type: MediaType;
     url: string;
     storageKey: string;
@@ -66,13 +66,21 @@ export const mediaRepository = {
             (maximum, media) => Math.max(maximum, media.sortOrder),
             -1
           ) + 1;
-      return transaction.propertyMedia.create({
+      const created = await transaction.propertyMedia.create({
         data: { ...mediaData, sortOrder },
       });
+      const url = new URL(`/api/v1/media/${created.id}`, env.API_BASE_URL).toString();
+      if (created.url !== url) {
+        return transaction.propertyMedia.update({
+          where: { id: created.id },
+          data: { url },
+        });
+      }
+      return created;
     });
   },
 
-  findForDelivery(id: string) {
+  findForDelivery(id: number) {
     return prisma.propertyMedia.findUnique({
       where: { id },
       select: {
@@ -92,7 +100,7 @@ export const mediaRepository = {
     });
   },
 
-  setPrimary(ownerId: string, propertyId: string, mediaId: string) {
+  setPrimary(ownerId: number, propertyId: number, mediaId: number) {
     return prisma.$transaction(async (transaction) => {
       await lockPropertyRow(transaction, propertyId);
       const property = await transaction.property.findFirst({
@@ -124,7 +132,7 @@ export const mediaRepository = {
     });
   },
 
-  deleteOwned(ownerId: string, propertyId: string, mediaId: string) {
+  deleteOwned(ownerId: number, propertyId: number, mediaId: number) {
     return prisma.$transaction(async (transaction) => {
       await lockPropertyRow(transaction, propertyId);
       const property = await transaction.property.findFirst({

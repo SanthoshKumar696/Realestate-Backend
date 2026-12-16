@@ -7,40 +7,47 @@ import {
 } from "./user.validation";
 
 export const userRepository = {
-  findById(id: string) {
+  findById(id: number) {
     return prisma.user.findUnique({
       where: { id },
-      include: { profile: true },
+      include: { profile: true, buyerProfile: true, sellerProfile: true },
     });
   },
 
-  findWithPassword(id: string) {
+  findWithPassword(id: number) {
     return prisma.user.findUnique({
       where: { id },
-      include: { profile: true },
+      include: { profile: true, buyerProfile: true, sellerProfile: true },
     });
   },
 
-  updateProfile(id: string, input: UpdateProfileInput) {
-    return prisma.userProfile.update({
-      where: { userId: id },
-      data: input,
+  async updateProfile(id: number, input: UpdateProfileInput) {
+    return prisma.$transaction(async (transaction) => {
+      const user = await transaction.user.findUnique({
+        where: { id },
+        select: { role: true },
+      });
+      if (!user) return null;
+      if (user.role === "BUYER") {
+        return transaction.buyerProfile.update({ where: { userId: id }, data: input });
+      }
+      return transaction.sellerProfile.update({ where: { userId: id }, data: input });
     });
   },
 
-  updateContact(id: string, input: UpdateContactInput) {
+  updateContact(id: number, input: UpdateContactInput) {
     return prisma.user.update({
       where: { id },
       data: {
         email: input.email,
         phone: input.phone,
       },
-      include: { profile: true },
+      include: { profile: true, buyerProfile: true, sellerProfile: true },
     });
   },
 
   async updatePassword(
-    id: string,
+    id: number,
     passwordHash: string
   ) {
     return prisma.$transaction(async (transaction) => {
@@ -50,7 +57,7 @@ export const userRepository = {
           passwordHash,
           tokenVersion: { increment: 1 },
         },
-        include: { profile: true },
+        include: { profile: true, buyerProfile: true, sellerProfile: true },
       });
       await transaction.refreshToken.updateMany({
         where: { userId: id, revokedAt: null },
@@ -64,7 +71,7 @@ export const userRepository = {
     });
   },
 
-  async deactivate(id: string) {
+  async deactivate(id: number) {
     await prisma.$transaction(async (transaction) => {
       await transaction.user.update({
         where: { id },

@@ -36,7 +36,7 @@ const issueSession = async (
       { tokenVersion: user.tokenVersion, role: user.role },
       env.JWT_ACCESS_SECRET,
       {
-        subject: user.id,
+        subject: String(user.id),
         expiresIn: "15m",
         algorithm: "HS256",
       }
@@ -124,7 +124,7 @@ export const authService = {
         { tokenVersion: user.tokenVersion, role: user.role },
         env.JWT_ACCESS_SECRET,
         {
-          subject: user.id,
+          subject: String(user.id),
           expiresIn: "15m",
           algorithm: "HS256",
         }
@@ -188,7 +188,7 @@ export const authService = {
     await authRepository.revokeRefreshToken(hashToken(refreshToken));
   },
 
-  async getProfile(userId: string) {
+  async getProfile(userId: number) {
     const user = await authRepository.findUserById(userId);
     if (!user) {
       throw new HttpError(404, "User not found");

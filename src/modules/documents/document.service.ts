@@ -60,7 +60,7 @@ const sanitizeOriginalName = (name: string): string => {
 };
 
 export const documentService = {
-  async assertCanManageProperty(ownerId: string, propertyId: string): Promise<void> {
+  async assertCanManageProperty(ownerId: number, propertyId: number): Promise<void> {
     const property = await documentRepository.findManageableProperty(
       ownerId,
       propertyId
@@ -70,7 +70,7 @@ export const documentService = {
     }
   },
 
-  async list(ownerId: string, propertyId: string) {
+  async list(ownerId: number, propertyId: number) {
     const property = await documentRepository.findOwnedProperty(
       ownerId,
       propertyId
@@ -82,8 +82,8 @@ export const documentService = {
   },
 
   async upload(
-    ownerId: string,
-    propertyId: string,
+    ownerId: number,
+    propertyId: number,
     input: UploadDocumentInput,
     file: Express.Multer.File
   ) {
@@ -98,7 +98,6 @@ export const documentService = {
     await localDocumentStorage.promote(file.path, storageKey);
     try {
       return await documentRepository.createUploaded({
-        id,
         ownerId,
         propertyId,
         documentType: input.documentType,
@@ -121,7 +120,7 @@ export const documentService = {
     }
   },
 
-  async getForOwner(ownerId: string, propertyId: string, documentId: string) {
+  async getForOwner(ownerId: number, propertyId: number, documentId: number) {
     const document = await documentRepository.findOwnedDocument(
       ownerId,
       propertyId,
@@ -136,7 +135,7 @@ export const documentService = {
     return document;
   },
 
-  async delete(ownerId: string, propertyId: string, documentId: string) {
+  async delete(ownerId: number, propertyId: number, documentId: number) {
     const document = await documentRepository.deleteOwned(
       ownerId,
       propertyId,

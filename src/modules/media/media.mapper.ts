@@ -1,5 +1,5 @@
 export const toMediaResponse = (media: {
-  id: string;
+  id: number;
   type: "IMAGE" | "VIDEO";
   url: string;
   altText: string | null;

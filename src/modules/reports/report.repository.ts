@@ -11,7 +11,7 @@ const publicPropertyWhere = {
 
 export const reportRepository = {
   createForPublicProperty(
-    propertyId: string,
+    propertyId: number,
     input: CreatePropertyReportInput
   ) {
     return prisma.$transaction(async (transaction) => {

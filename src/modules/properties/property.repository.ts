@@ -35,15 +35,17 @@ const normalizeAmenitySlug = (value: string): string =>
 const normalizeCatalogSlug = (value: string): string =>
   value.trim().toLowerCase().replace(/[\s_]+/g, "-");
 
-const amenityIdPattern =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const amenityIdPattern = /^\d+$/;
 
-const resolveAmenityIds = async (values: string[]): Promise<string[]> => {
+const resolveAmenityIds = async (values: string[]): Promise<number[]> => {
   if (!values.length) {
     return [];
   }
 
-  const ids = values.filter((value) => amenityIdPattern.test(value));
+  const ids = values
+    .filter((value) => amenityIdPattern.test(value))
+    .map((value) => Number(value))
+    .filter((value) => Number.isInteger(value) && value > 0);
   const slugs = values.map(normalizeAmenitySlug);
   const amenities = await prisma.amenity.findMany({
     where: {
@@ -63,8 +65,9 @@ const resolveAmenityIds = async (values: string[]): Promise<string[]> => {
   );
   const missing: string[] = [];
   const resolved = values.map((value) => {
+    const numericId = /^\d+$/.test(value) ? Number(value) : undefined;
     const amenityId =
-      byId.get(value) ??
+      (numericId === undefined ? undefined : byId.get(numericId)) ??
       bySlug.get(normalizeAmenitySlug(value)) ??
       byName.get(value.toLowerCase());
     if (!amenityId) {
@@ -80,7 +83,7 @@ const resolveAmenityIds = async (values: string[]): Promise<string[]> => {
       missing
     );
   }
-  return [...new Set(resolved.filter((id): id is string => id !== undefined))];
+  return [...new Set(resolved.filter((id): id is number => id !== undefined))];
 };
 
 export const propertyInclude = {
@@ -399,7 +402,7 @@ export const buildPropertySearchWhere = (
                 OR: [
                   ...input.amenities
                     .filter((amenity) => amenityIdPattern.test(amenity))
-                    .map((id) => ({ id })),
+                    .map((id) => ({ id: Number(id) })),
                   { slug: { in: input.amenities.map(normalizeAmenitySlug) } },
                   {
                     name: {
@@ -511,7 +514,7 @@ export const propertyRepository = {
     };
   },
 
-  findPublicById(id: string) {
+  findPublicById(id: number) {
     return prisma.property.findFirst({
       where: {
         id,
@@ -525,9 +528,9 @@ export const propertyRepository = {
   },
 
   async create(
-    ownerId: string,
-    categoryId: string,
-    typeId: string,
+    ownerId: number,
+    categoryId: number,
+    typeId: number,
     input: CreatePropertyInput,
     detail: PropertyDetailRecord
   ) {
@@ -583,7 +586,7 @@ export const propertyRepository = {
     });
   },
 
-  listOwned(ownerId: string, includeArchived: boolean) {
+  listOwned(ownerId: number, includeArchived: boolean) {
     return prisma.property.findMany({
       where: {
         ownerId,
@@ -594,7 +597,7 @@ export const propertyRepository = {
     });
   },
 
-  findOwned(ownerId: string, id: string) {
+  findOwned(ownerId: number, id: number) {
     return prisma.property.findFirst({
       where: { id, ownerId },
       include: propertyInclude,
@@ -602,8 +605,8 @@ export const propertyRepository = {
   },
 
   async update(
-    ownerId: string,
-    id: string,
+    ownerId: number,
+    id: number,
     input: UpdatePropertyInput,
     detail?: PropertyDetailRecord
   ) {
@@ -737,7 +740,7 @@ export const propertyRepository = {
     return updatedProperty;
   },
 
-  async updateListingStatus(ownerId: string, id: string, status: ListingStatus) {
+  async updateListingStatus(ownerId: number, id: number, status: ListingStatus) {
     const listing = await prisma.propertyListing.findFirst({
       where: { propertyId: id, property: { is: { ownerId, lifecycle: "ACTIVE" } } },
     });
@@ -774,7 +777,7 @@ export const propertyRepository = {
     return updatedProperty;
   },
 
-  async archive(ownerId: string, id: string) {
+  async archive(ownerId: number, id: number) {
     const archived = await prisma.property.updateMany({
       where: { id, ownerId, lifecycle: "ACTIVE" },
       data: { lifecycle: "ARCHIVED" },

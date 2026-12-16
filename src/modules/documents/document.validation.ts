@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const documentIdSchema = z.string().uuid();
+export const documentIdSchema = z.coerce.number().int().positive();
 
 export const uploadDocumentSchema = z
   .object({

@@ -9,14 +9,32 @@ import {
 } from "./user.validation";
 
 const toUserResponse = (user: {
-  id: string;
+  id: number;
   email: string;
   phone: string;
   role: "BUYER" | "SELLER";
   accountStatus: "ACTIVE" | "DEACTIVATED";
   createdAt: Date;
   updatedAt: Date;
-  profile: {
+  profile?: {
+    name: string;
+    address: string | null;
+    state: string | null;
+    district: string | null;
+    city: string | null;
+    pincode: string | null;
+    profileImageUrl: string | null;
+  } | null;
+  buyerProfile?: {
+    name: string;
+    address: string | null;
+    state: string | null;
+    district: string | null;
+    city: string | null;
+    pincode: string | null;
+    profileImageUrl: string | null;
+  } | null;
+  sellerProfile?: {
     name: string;
     address: string | null;
     state: string | null;
@@ -33,7 +51,10 @@ const toUserResponse = (user: {
   accountStatus: user.accountStatus,
   createdAt: user.createdAt,
   updatedAt: user.updatedAt,
-  profile: user.profile,
+  profile:
+    user.role === "BUYER"
+      ? user.buyerProfile ?? user.profile ?? null
+      : user.sellerProfile ?? user.profile ?? null,
 });
 
 export const userController = {

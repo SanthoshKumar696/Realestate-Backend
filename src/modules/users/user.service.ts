@@ -7,7 +7,7 @@ import {
   UpdateProfileInput,
 } from "./user.validation";
 
-const assertCurrentPassword = async (userId: string, currentPassword: string) => {
+const assertCurrentPassword = async (userId: number, currentPassword: string) => {
   const user = await userRepository.findWithPassword(userId);
   if (!user || !(await bcrypt.compare(currentPassword, user.passwordHash))) {
     throw new HttpError(401, "Current password is incorrect");
@@ -19,7 +19,7 @@ const assertCurrentPassword = async (userId: string, currentPassword: string) =>
 };
 
 export const userService = {
-  async getProfile(userId: string) {
+  async getProfile(userId: number) {
     const user = await userRepository.findById(userId);
     if (!user) {
       throw new HttpError(404, "User not found");
@@ -27,9 +27,9 @@ export const userService = {
     return user;
   },
 
-  async updateProfile(userId: string, input: UpdateProfileInput) {
+  async updateProfile(userId: number, input: UpdateProfileInput) {
     const user = await userRepository.findById(userId);
-    if (!user || !user.profile) {
+    if (!user || (!user.buyerProfile && !user.sellerProfile && !user.profile)) {
       throw new HttpError(404, "User profile not found");
     }
     await userRepository.updateProfile(userId, input);
@@ -40,7 +40,7 @@ export const userService = {
     return updatedUser;
   },
 
-  async updateContact(userId: string, input: UpdateContactInput) {
+  async updateContact(userId: number, input: UpdateContactInput) {
     await assertCurrentPassword(userId, input.currentPassword);
     try {
       return await userRepository.updateContact(userId, input);
@@ -52,7 +52,7 @@ export const userService = {
     }
   },
 
-  async changePassword(userId: string, input: ChangePasswordInput) {
+  async changePassword(userId: number, input: ChangePasswordInput) {
     const user = await assertCurrentPassword(userId, input.currentPassword);
     if (await bcrypt.compare(input.newPassword, user.passwordHash)) {
       throw new HttpError(400, "New password must differ from the current password");
@@ -63,7 +63,7 @@ export const userService = {
     );
   },
 
-  async deactivateAccount(userId: string, password: string) {
+  async deactivateAccount(userId: number, password: string) {
     await assertCurrentPassword(userId, password);
     await userRepository.deactivate(userId);
   },

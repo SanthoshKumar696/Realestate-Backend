@@ -5,21 +5,21 @@ import { MAX_PROPERTY_DOCUMENTS } from "./document.constants";
 import { UploadDocumentInput } from "./document.types";
 
 export const documentRepository = {
-  findManageableProperty(ownerId: string, propertyId: string) {
+  findManageableProperty(ownerId: number, propertyId: number) {
     return prisma.property.findFirst({
       where: { id: propertyId, ownerId, lifecycle: "ACTIVE" },
       select: { id: true },
     });
   },
 
-  findOwnedProperty(ownerId: string, propertyId: string) {
+  findOwnedProperty(ownerId: number, propertyId: number) {
     return prisma.property.findFirst({
       where: { id: propertyId, ownerId },
       select: { id: true },
     });
   },
 
-  listOwned(ownerId: string, propertyId: string) {
+  listOwned(ownerId: number, propertyId: number) {
     return prisma.propertyDocument.findMany({
       where: { propertyId, property: { is: { ownerId } } },
       select: {
@@ -36,9 +36,8 @@ export const documentRepository = {
 
   createUploaded(
     input: {
-      id: string;
-      ownerId: string;
-      propertyId: string;
+      ownerId: number;
+      propertyId: number;
       originalName: string;
       mimeType: string;
       sizeBytes: number;
@@ -73,7 +72,7 @@ export const documentRepository = {
     });
   },
 
-  findOwnedDocument(ownerId: string, propertyId: string, documentId: string) {
+  findOwnedDocument(ownerId: number, propertyId: number, documentId: number) {
     return prisma.propertyDocument.findFirst({
       where: {
         id: documentId,
@@ -83,7 +82,7 @@ export const documentRepository = {
     });
   },
 
-  deleteOwned(ownerId: string, propertyId: string, documentId: string) {
+  deleteOwned(ownerId: number, propertyId: number, documentId: number) {
     return prisma.$transaction(async (transaction) => {
       await lockPropertyRow(transaction, propertyId);
       const property = await transaction.property.findFirst({

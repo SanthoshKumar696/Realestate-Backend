@@ -24,7 +24,7 @@ export const sellerMediaRouter = Router();
  *       - in: path
  *         name: mediaId
  *         required: true
- *         schema: { type: string, format: uuid }
+ *         schema: { type: integer, minimum: 1 }
  *     responses:
  *       "200": { description: Image or video bytes }
  *       "404": { description: Media not found or not publicly available }
@@ -44,7 +44,7 @@ publicMediaRouter.get("/:mediaId", optionalAuthenticate, mediaController.read);
  *       - in: path
  *         name: propertyId
  *         required: true
- *         schema: { type: string, format: uuid }
+ *         schema: { type: integer, minimum: 1 }
  *     requestBody:
  *       required: true
  *       content:
@@ -82,8 +82,8 @@ sellerMediaRouter.post(
  *     security:
  *       - BearerAuth: []
  *     parameters:
- *       - { in: path, name: propertyId, required: true, schema: { type: string, format: uuid } }
- *       - { in: path, name: mediaId, required: true, schema: { type: string, format: uuid } }
+ *       - { in: path, name: propertyId, required: true, schema: { type: integer, minimum: 1 } }
+ *       - { in: path, name: mediaId, required: true, schema: { type: integer, minimum: 1 } }
  *     responses:
  *       "200": { description: Image moved to first position and marked primary }
  *       "401": { description: Authentication required }
@@ -105,8 +105,8 @@ sellerMediaRouter.patch(
  *     security:
  *       - BearerAuth: []
  *     parameters:
- *       - { in: path, name: propertyId, required: true, schema: { type: string, format: uuid } }
- *       - { in: path, name: mediaId, required: true, schema: { type: string, format: uuid } }
+ *       - { in: path, name: propertyId, required: true, schema: { type: integer, minimum: 1 } }
+ *       - { in: path, name: mediaId, required: true, schema: { type: integer, minimum: 1 } }
  *     responses:
  *       "200": { description: Media and its local file deleted }
  *       "401": { description: Authentication required }

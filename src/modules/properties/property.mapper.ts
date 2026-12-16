@@ -1,6 +1,6 @@
 import { PropertyRecord } from "./property.repository";
 
-type DetailRow = { propertyId: string } | null;
+type DetailRow = { propertyId: number } | null;
 
 const withoutPropertyId = <T extends DetailRow>(row: T) => {
   if (!row) {
@@ -107,10 +107,10 @@ export const toPropertyResponse = (property: PropertyRecord) => ({
 });
 
 export const toCategoryResponse = (category: {
-  id: string;
+  id: number;
   slug: string;
   name: string;
-  types: { id: string; slug: string; name: string }[];
+  types: { id: number; slug: string; name: string }[];
 }) => ({
   id: category.id,
   slug: category.slug,

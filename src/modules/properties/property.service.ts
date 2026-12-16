@@ -200,7 +200,7 @@ export const propertyService = {
     return propertyRepository.search(input);
   },
 
-  async getPublic(id: string) {
+  async getPublic(id: number) {
     const property = await propertyRepository.findPublicById(id);
     if (!property) {
       throw new HttpError(404, "Property not found");
@@ -208,7 +208,7 @@ export const propertyService = {
     return property;
   },
 
-  async create(ownerId: string, input: CreatePropertyInput) {
+  async create(ownerId: number, input: CreatePropertyInput) {
     const propertyType = await resolveType(input.categoryName, input.typeName);
     const kind = detailsFor(propertyType.category.slug, propertyType.slug);
     if (!kind) {
@@ -226,11 +226,11 @@ export const propertyService = {
     );
   },
 
-  listOwned(ownerId: string, includeArchived: boolean) {
+  listOwned(ownerId: number, includeArchived: boolean) {
     return propertyRepository.listOwned(ownerId, includeArchived);
   },
 
-  async getOwned(ownerId: string, id: string) {
+  async getOwned(ownerId: number, id: number) {
     const property = await propertyRepository.findOwned(ownerId, id);
     if (!property) {
       throw new HttpError(404, "Property not found");
@@ -238,7 +238,7 @@ export const propertyService = {
     return property;
   },
 
-  async update(ownerId: string, id: string, input: UpdatePropertyInput) {
+  async update(ownerId: number, id: number, input: UpdatePropertyInput) {
     const property = await propertyRepository.findOwned(ownerId, id);
     if (!property || property.lifecycle === "ARCHIVED") {
       throw new HttpError(404, "Property not found");
@@ -269,7 +269,7 @@ export const propertyService = {
     return updatedProperty;
   },
 
-  async changeListingStatus(ownerId: string, id: string, status: ListingStatus) {
+  async changeListingStatus(ownerId: number, id: number, status: ListingStatus) {
     const property = await propertyRepository.findOwned(ownerId, id);
     if (!property || property.lifecycle === "ARCHIVED" || !property.listing) {
       throw new HttpError(404, "Property not found");
@@ -309,7 +309,7 @@ export const propertyService = {
     return propertyRepository.updateListingStatus(ownerId, id, status);
   },
 
-  archive(ownerId: string, id: string) {
+  archive(ownerId: number, id: number) {
     return propertyRepository.archive(ownerId, id);
   },
 };

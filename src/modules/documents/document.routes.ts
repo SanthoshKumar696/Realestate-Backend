@@ -20,7 +20,7 @@ const router = Router();
  *       - in: path
  *         name: propertyId
  *         required: true
- *         schema: { type: string, format: uuid }
+ *         schema: { type: integer, minimum: 1 }
  *     responses:
  *       "200": { description: Owner-only document metadata and authenticated content URLs }
  *       "401": { description: Authentication required }
@@ -35,7 +35,7 @@ const router = Router();
  *       - in: path
  *         name: propertyId
  *         required: true
- *         schema: { type: string, format: uuid }
+ *         schema: { type: integer, minimum: 1 }
  *     requestBody:
  *       required: true
  *       content:
@@ -81,8 +81,8 @@ router.post(
  *     security:
  *       - BearerAuth: []
  *     parameters:
- *       - { in: path, name: propertyId, required: true, schema: { type: string, format: uuid } }
- *       - { in: path, name: documentId, required: true, schema: { type: string, format: uuid } }
+ *       - { in: path, name: propertyId, required: true, schema: { type: integer, minimum: 1 } }
+ *       - { in: path, name: documentId, required: true, schema: { type: integer, minimum: 1 } }
  *     responses:
  *       "200": { description: Private document bytes }
  *       "401": { description: Authentication required }
@@ -104,8 +104,8 @@ router.get(
  *     security:
  *       - BearerAuth: []
  *     parameters:
- *       - { in: path, name: propertyId, required: true, schema: { type: string, format: uuid } }
- *       - { in: path, name: documentId, required: true, schema: { type: string, format: uuid } }
+ *       - { in: path, name: propertyId, required: true, schema: { type: integer, minimum: 1 } }
+ *       - { in: path, name: documentId, required: true, schema: { type: integer, minimum: 1 } }
  *     responses:
  *       "200": { description: Document metadata and local file deleted }
  *       "401": { description: Authentication required }

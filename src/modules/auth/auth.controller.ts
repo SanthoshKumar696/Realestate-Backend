@@ -11,12 +11,28 @@ import {
 } from "./auth.validation";
 
 const publicUser = (user: {
-  id: string;
+  id: number;
   email: string;
   phone: string;
   role: "BUYER" | "SELLER";
   accountStatus: "ACTIVE" | "DEACTIVATED";
-  profile: {
+  profile?: {
+    name: string;
+    address: string | null;
+    state: string | null;
+    district: string | null;
+    city: string | null;
+    pincode: string | null;
+  } | null;
+  buyerProfile?: {
+    name: string;
+    address: string | null;
+    state: string | null;
+    district: string | null;
+    city: string | null;
+    pincode: string | null;
+  } | null;
+  sellerProfile?: {
     name: string;
     address: string | null;
     state: string | null;
@@ -30,7 +46,10 @@ const publicUser = (user: {
   phone: user.phone,
   role: user.role,
   accountStatus: user.accountStatus,
-  profile: user.profile,
+  profile:
+    user.role === "BUYER"
+      ? user.buyerProfile ?? user.profile ?? null
+      : user.sellerProfile ?? user.profile ?? null,
 });
 
 const publicBuyerUser = (user: Parameters<typeof publicUser>[0]) => ({

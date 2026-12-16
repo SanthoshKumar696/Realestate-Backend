@@ -15,7 +15,7 @@ const router = Router();
  *       - in: path
  *         name: propertyId
  *         required: true
- *         schema: { type: string, format: uuid }
+ *         schema: { type: integer, minimum: 1 }
  *     requestBody:
  *       required: true
  *       content:

@@ -14,7 +14,7 @@ import {
   updatePropertySchema,
 } from "./property.validation";
 
-const idSchema = z.string().uuid();
+const idSchema = z.coerce.number().int().positive();
 
 export const propertyController = {
   async listCategories(_req: Request, res: Response, next: NextFunction) {

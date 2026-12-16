@@ -72,7 +72,7 @@ const detectUploadedMimeType = async (
 };
 
 export const mediaService = {
-  async assertCanManageProperty(ownerId: string, propertyId: string): Promise<void> {
+  async assertCanManageProperty(ownerId: number, propertyId: number): Promise<void> {
     const property = await mediaRepository.findManageableProperty(ownerId, propertyId);
     if (!property) {
       throw new HttpError(404, "Property not found");
@@ -80,8 +80,8 @@ export const mediaService = {
   },
 
   async upload(
-    ownerId: string,
-    propertyId: string,
+    ownerId: number,
+    propertyId: number,
     file: Express.Multer.File,
     altText?: string
   ) {
@@ -93,16 +93,13 @@ export const mediaService = {
     const id = randomUUID();
     const storageKey = `${id}.${MEDIA_FILE_EXTENSIONS[mimeType]}`;
     const type: MediaType = mimeType.startsWith("image/") ? "IMAGE" : "VIDEO";
-    const url = new URL(`/api/v1/media/${id}`, env.API_BASE_URL).toString();
-
     await localMediaStorage.promote(file.path, storageKey);
     try {
       return await mediaRepository.createUploaded({
-        id,
         ownerId,
         propertyId,
         type,
-        url,
+        url: "",
         storageKey,
         mimeType,
         altText,
@@ -121,7 +118,7 @@ export const mediaService = {
     }
   },
 
-  async getForDelivery(mediaId: string, requestingUserId?: string) {
+  async getForDelivery(mediaId: number, requestingUserId?: number) {
     const media = await mediaRepository.findForDelivery(mediaId);
     if (!media || !media.storageKey || !media.mimeType) {
       throw new HttpError(404, "Media not found");
@@ -145,7 +142,7 @@ export const mediaService = {
     };
   },
 
-  async setPrimary(ownerId: string, propertyId: string, mediaId: string) {
+  async setPrimary(ownerId: number, propertyId: number, mediaId: number) {
     const media = await mediaRepository.setPrimary(ownerId, propertyId, mediaId);
     if (!media) {
       throw new HttpError(404, "Media not found");
@@ -153,7 +150,7 @@ export const mediaService = {
     return media;
   },
 
-  async delete(ownerId: string, propertyId: string, mediaId: string) {
+  async delete(ownerId: number, propertyId: number, mediaId: number) {
     const media = await mediaRepository.deleteOwned(ownerId, propertyId, mediaId);
     if (!media) {
       throw new HttpError(404, "Media not found");

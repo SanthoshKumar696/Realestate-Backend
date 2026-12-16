@@ -2,14 +2,14 @@ import { env } from "../../config/env";
 
 export const toDocumentResponse = (
   document: {
-    id: string;
+    id: number;
     documentType: string;
     originalName: string;
     mimeType: string;
     sizeBytes: number;
     createdAt: Date;
   },
-  propertyId: string
+  propertyId: number
 ) => ({
   id: document.id,
   documentType: document.documentType,

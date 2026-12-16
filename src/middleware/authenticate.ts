@@ -37,8 +37,14 @@ export const authenticate = async (
     return;
   }
 
+  const userId = Number(payload.sub);
+  if (!Number.isInteger(userId) || userId <= 0) {
+    next(new HttpError(401, "Invalid access token"));
+    return;
+  }
+
   const user = await prisma.user.findUnique({
-    where: { id: payload.sub },
+    where: { id: userId },
     select: { accountStatus: true, tokenVersion: true, role: true },
   });
   if (
@@ -51,7 +57,7 @@ export const authenticate = async (
     return;
   }
 
-  req.userId = payload.sub;
+  req.userId = userId;
   req.userRole = user.role;
   next();
 };

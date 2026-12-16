@@ -167,7 +167,7 @@ publicPropertyRouter.get("/categories", propertyController.listCategories);
  *       - in: path
  *         name: id
  *         required: true
- *         schema: { type: string, format: uuid }
+ *         schema: { type: integer, minimum: 1 }
  *     responses:
  *       "200": { description: Property details, media, location and owner name/phone }
  *       "404": { description: Published property not found }
@@ -258,7 +258,7 @@ sellerPropertyRouter.get("/:id", propertyController.getOwned);
  *       - in: path
  *         name: id
  *         required: true
- *         schema: { type: string, format: uuid }
+ *         schema: { type: integer, minimum: 1 }
  *     responses:
  *       "200": { description: Owned property and current listing status }
  *       "404": { description: Property not found or not owned by seller }
@@ -271,7 +271,7 @@ sellerPropertyRouter.get("/:id", propertyController.getOwned);
  *       - in: path
  *         name: id
  *         required: true
- *         schema: { type: string, format: uuid }
+ *         schema: { type: integer, minimum: 1 }
  *     responses:
  *       "200": { description: Property updated }
  *       "400": { description: Invalid property data or unknown amenity catalog entry }
@@ -285,7 +285,7 @@ sellerPropertyRouter.get("/:id", propertyController.getOwned);
  *       - in: path
  *         name: id
  *         required: true
- *         schema: { type: string, format: uuid }
+ *         schema: { type: integer, minimum: 1 }
  *     responses:
  *       "200": { description: Property archived }
  *       "404": { description: Property not found or not owned by seller }
@@ -304,7 +304,7 @@ sellerPropertyRouter.patch("/:id", propertyController.update);
  *       - in: path
  *         name: id
  *         required: true
- *         schema: { type: string, format: uuid }
+ *         schema: { type: integer, minimum: 1 }
  *     requestBody:
  *       required: true
  *       content:

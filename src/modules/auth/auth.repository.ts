@@ -3,47 +3,50 @@ import { prisma } from "../../config/database";
 import { RegisterInput } from "./auth.types";
 
 export const authRepository = {
-  createUser(
+  async createUser(
     input: RegisterInput,
     passwordHash: string,
     role: UserRole = "SELLER"
   ) {
-    return prisma.user.create({
-      data: {
-        email: input.email,
-        phone: input.phone,
-        passwordHash,
-        role,
-        profile: {
-          create: {
-            name: input.name,
-            address: input.address,
-            state: input.state,
-            district: input.district,
-            city: input.city,
-            pincode: input.pincode,
-          },
+    return prisma.$transaction(async (transaction) => {
+      const profileData = {
+        name: input.name,
+        address: input.address,
+        state: input.state,
+        district: input.district,
+        city: input.city,
+        pincode: input.pincode,
+      };
+      return transaction.user.create({
+        data: {
+          email: input.email,
+          phone: input.phone,
+          passwordHash,
+          role,
+          ...(role === "BUYER"
+            ? { buyerProfile: { create: profileData } }
+            : { sellerProfile: { create: profileData } }),
         },
-      },
-      include: { profile: true },
+        include: { buyerProfile: true, sellerProfile: true, profile: true },
+      });
     });
   },
 
   findUserByEmail(email: string) {
     return prisma.user.findUnique({
       where: { email },
-      include: { profile: true },
+      include: { buyerProfile: true, sellerProfile: true, profile: true },
     });
   },
 
-  findUserById(id: string) {
+  findUserById(id: number) {
     return prisma.user.findUnique({
       where: { id },
-      include: { profile: true },
+      include: { buyerProfile: true, sellerProfile: true, profile: true },
     });
   },
 
-  createRefreshToken(userId: string, tokenHash: string, expiresAt: Date) {
+  createRefreshToken(userId: number, tokenHash: string, expiresAt: Date) {
     return prisma.refreshToken.create({
       data: { userId, tokenHash, expiresAt },
     });
@@ -53,7 +56,11 @@ export const authRepository = {
     return prisma.$transaction(async (transaction) => {
       const current = await transaction.refreshToken.findUnique({
         where: { tokenHash: oldHash },
-        include: { user: { include: { profile: true } } },
+        include: {
+          user: {
+            include: { buyerProfile: true, sellerProfile: true, profile: true },
+          },
+        },
       });
 
       if (
@@ -94,7 +101,7 @@ export const authRepository = {
   },
 
   async createPasswordResetToken(
-    userId: string,
+    userId: number,
     tokenHash: string,
     expiresAt: Date
   ) {
