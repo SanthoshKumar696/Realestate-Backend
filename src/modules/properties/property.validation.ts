@@ -23,6 +23,22 @@ export const furnishingSchema = z.enum([
   "FURNISHED",
 ]);
 export const rentPeriodSchema = z.enum(["DAILY", "WEEKLY", "MONTHLY", "YEARLY"]);
+export const possessionStatusSchema = z.enum([
+  "READY_TO_MOVE",
+  "UNDER_CONSTRUCTION",
+  "IMMEDIATE",
+]);
+export const verificationStatusSchema = z.enum([
+  "UNVERIFIED",
+  "PENDING",
+  "VERIFIED",
+]);
+export const ownershipTypeSchema = z.enum([
+  "FREEHOLD",
+  "LEASEHOLD",
+  "CO_OPERATIVE",
+  "POWER_OF_ATTORNEY",
+]);
 
 const nonNegativeInteger = z.number().int().min(0).optional();
 const bhkSchema = z.number().int().min(1).max(4).optional();
@@ -56,10 +72,12 @@ export const propertyDetailsSchema = z
     plotDimensions: optionalText(100),
     plotWidthMeters: nonNegativeNumber,
     plotLengthMeters: nonNegativeNumber,
+    frontageMeters: nonNegativeNumber,
     surveyNumber: optionalText(80),
     subdivisionNumber: optionalText(80),
     layoutName: optionalText(120),
     roadWidthMeters: nonNegativeNumber,
+    zoningType: optionalText(100),
     cornerPlot: optionalBoolean,
     approvalStatus: optionalText(80),
     waterAvailable: optionalBoolean,
@@ -71,6 +89,7 @@ export const propertyDetailsSchema = z
     roadAccess: optionalText(120),
     landClassification: optionalText(100),
     commercialType: optionalText(80),
+    buildingType: optionalText(100),
     washrooms: nonNegativeInteger,
     powerCapacityKw: nonNegativeNumber,
     suitableBusinessType: optionalText(150),
@@ -122,10 +141,14 @@ const createPropertyObjectSchema = z
   .object({
     categoryName: z.string().trim().min(1).max(80),
     typeName: z.string().trim().min(1).max(80),
+    slug: z.string().trim().min(1).max(220).optional(),
     title: z.string().trim().min(5).max(180),
     description: z.string().trim().min(20).max(10000),
     purpose: propertyPurposeSchema,
     availability: availabilitySchema.default("AVAILABLE"),
+    possessionStatus: possessionStatusSchema.default("READY_TO_MOVE"),
+    verificationStatus: verificationStatusSchema.default("UNVERIFIED"),
+    ownershipType: ownershipTypeSchema.optional(),
     areaValue: z.number().finite().positive().max(9_999_999_999.9999),
     areaUnit: areaUnitSchema,
     price: z.number().finite().positive().max(99_999_999_999_999.99),
@@ -202,6 +225,11 @@ const normalizeCreatePayload = (input: unknown): unknown => {
     source.categoryName ?? source.categorySlug ?? source.category;
   normalized.typeName =
     source.typeName ?? source.typeSlug ?? source.propertyType;
+  normalized.purpose =
+    typeof source.purpose === "string" &&
+    source.purpose.trim().toUpperCase() === "BUY"
+      ? "SALE"
+      : source.purpose;
   normalized.areaValue = source.areaValue ?? source.area;
   normalized.areaUnit = normalizeAreaUnit(source.areaUnit);
   normalized.priceNegotiable =
@@ -290,10 +318,14 @@ export const createPropertySchema = z.preprocess(
 
 export const updatePropertySchema = z
   .object({
+    slug: z.string().trim().min(1).max(220).optional(),
     title: z.string().trim().min(5).max(180).optional(),
     description: z.string().trim().min(20).max(10000).optional(),
     purpose: propertyPurposeSchema.optional(),
     availability: availabilitySchema.optional(),
+    possessionStatus: possessionStatusSchema.optional(),
+    verificationStatus: verificationStatusSchema.optional(),
+    ownershipType: ownershipTypeSchema.optional(),
     areaValue: z.number().finite().positive().max(9_999_999_999.9999).optional(),
     areaUnit: areaUnitSchema.optional(),
     price: z.number().finite().positive().max(99_999_999_999_999.99).optional(),
@@ -347,9 +379,19 @@ const queryAreaUnitSchema = z.preprocess(normalizeAreaUnit, areaUnitSchema);
 export const propertySearchSchema = z
   .object({
     purpose: propertyPurposeSchema.optional(),
+    transactionType: z.preprocess(
+      (value) =>
+        typeof value === "string" && value.trim().toUpperCase() === "BUY"
+          ? "SALE"
+          : value,
+      propertyPurposeSchema.optional()
+    ),
+    keyword: optionalQueryText,
     location: optionalQueryText,
     categoryName: queryCatalogName,
+    categoryId: z.coerce.number().int().positive().optional(),
     typeName: queryCatalogName,
+    propertyTypeId: z.coerce.number().int().positive().optional(),
     category: querySlug.optional(),
     type: querySlug.optional(),
     country: optionalQueryText,
@@ -358,18 +400,39 @@ export const propertySearchSchema = z
     city: optionalQueryText,
     locality: optionalQueryText,
     pincode: z.string().trim().regex(/^[0-9]{5,10}$/).optional(),
+    latitude: z.coerce.number().finite().min(-90).max(90).optional(),
+    longitude: z.coerce.number().finite().min(-180).max(180).optional(),
+    radius: z.coerce.number().finite().min(0.1).max(500).optional(),
     minPrice: optionalQueryNumber,
     maxPrice: optionalQueryNumber,
+    pricePeriod: rentPeriodSchema.optional(),
     minArea: optionalQueryNumber,
     maxArea: optionalQueryNumber,
     areaUnit: queryAreaUnitSchema.default("SQ_METER"),
     bhk: z.coerce.number().int().min(0).max(20).optional(),
     bedrooms: z.coerce.number().int().min(0).max(50).optional(),
+    minBedrooms: z.coerce.number().int().min(0).max(50).optional(),
+    maxBedrooms: z.coerce.number().int().min(0).max(50).optional(),
     bathrooms: z.coerce.number().int().min(0).max(20).optional(),
+    balconies: z.coerce.number().int().min(0).max(20).optional(),
+    floorNumber: z.coerce.number().int().min(-10).max(500).optional(),
+    totalFloors: z.coerce.number().int().min(0).max(500).optional(),
+    propertyAge: z.coerce.number().int().min(0).max(300).optional(),
     maxPropertyAge: z.coerce.number().int().min(0).max(300).optional(),
     furnishingStatus: furnishingSchema.optional(),
     facing: z.string().trim().min(1).max(30).optional(),
     approvalStatus: z.string().trim().min(1).max(80).optional(),
+    landApprovalStatus: z.string().trim().min(1).max(80).optional(),
+    landType: z.string().trim().min(1).max(80).optional(),
+    roadWidth: z.coerce.number().finite().min(0).max(100000).optional(),
+    frontage: z.coerce.number().finite().min(0).max(100000).optional(),
+    zoningType: z.string().trim().min(1).max(100).optional(),
+    buildingType: z.string().trim().min(1).max(100).optional(),
+    powerCapacity: z.coerce.number().finite().min(0).max(1000000).optional(),
+    ceilingHeight: z.coerce.number().finite().min(0).max(100000).optional(),
+    parkingSpaces: z.coerce.number().int().min(0).max(100000).optional(),
+    loadingFacilities: z.enum(["true", "false"]).transform((value) => value === "true").optional(),
+    industrialUsage: z.string().trim().min(1).max(150).optional(),
     furnishing: furnishingSchema.optional(),
     parking: z.enum(["true", "false"]).transform((value) => value === "true").optional(),
     amenities: z
@@ -382,12 +445,16 @@ export const propertySearchSchema = z
           .filter(Boolean);
       })
       .pipe(z.array(z.string().min(1).max(100)).max(50)),
+    possessionStatus: possessionStatusSchema.optional(),
+    ownershipType: ownershipTypeSchema.optional(),
+    verificationStatus: verificationStatusSchema.optional(),
+    postedWithin: z.coerce.number().int().min(1).max(3650).optional(),
     availability: availabilitySchema.optional(),
     listedAfter: z.string().datetime().optional(),
     listedBefore: z.string().datetime().optional(),
     sortBy: z.enum(["price", "createdAt", "area"]).optional(),
     sortOrder: z.enum(["asc", "desc"]).optional(),
-    sort: z.enum(["LATEST", "OLDEST", "PRICE_ASC", "PRICE_DESC", "AREA_ASC", "AREA_DESC"]).default("LATEST"),
+    sort: z.enum(["LATEST", "OLDEST", "PRICE_ASC", "PRICE_DESC", "AREA_ASC", "AREA_DESC", "RELEVANCE"]).default("LATEST"),
     page: z.coerce.number().int().min(1).default(1),
     limit: z.coerce.number().int().min(1).max(100).default(20),
   })
@@ -419,11 +486,56 @@ export const propertySearchSchema = z
       value.listedBefore === undefined ||
       value.listedAfter <= value.listedBefore,
     { message: "listedAfter cannot be later than listedBefore" }
+  )
+  .refine(
+    (value) =>
+      (value.latitude === undefined) === (value.longitude === undefined),
+    { message: "latitude and longitude must be provided together", path: ["latitude"] }
+  )
+  .refine(
+    (value) =>
+      value.radius === undefined ||
+      (value.latitude !== undefined && value.longitude !== undefined),
+    { message: "radius requires latitude and longitude", path: ["radius"] }
+  )
+  .refine(
+    (value) =>
+      value.minBedrooms === undefined ||
+      value.maxBedrooms === undefined ||
+      value.minBedrooms <= value.maxBedrooms,
+    { message: "minBedrooms cannot be greater than maxBedrooms" }
   );
 
 export const updateListingStatusSchema = z.object({
   status: z.enum(["PUBLISHED", "PAUSED", "SOLD", "RENTED", "LEASED"]),
 });
+
+export const nearbyPropertySchema = z
+  .object({
+    latitude: z.coerce.number().finite().min(-90).max(90),
+    longitude: z.coerce.number().finite().min(-180).max(180),
+    radius: z.coerce.number().finite().min(0.1).max(500).default(10),
+    transactionType: z.preprocess(
+      (value) =>
+        typeof value === "string" && value.trim().toUpperCase() === "BUY"
+          ? "SALE"
+          : value,
+      propertyPurposeSchema.optional()
+    ),
+    purpose: propertyPurposeSchema.optional(),
+    categoryName: queryCatalogName,
+    categoryId: z.coerce.number().int().positive().optional(),
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(100).default(20),
+  })
+  .strict();
+
+export const searchSuggestionsSchema = z
+  .object({
+    q: z.string().trim().min(1).max(120),
+    limit: z.coerce.number().int().min(1).max(50).default(10),
+  })
+  .strict();
 
 export type CreatePropertyInput = z.infer<typeof createPropertySchema>;
 export type UpdatePropertyInput = z.infer<typeof updatePropertySchema>;

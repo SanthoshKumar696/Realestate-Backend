@@ -22,3 +22,10 @@ export const locationSuggestionSchema = z
       /^[0-9]{1,10}$/.test(input.query),
     { path: ["query"], message: "Pincode searches must contain digits only" }
   );
+
+export const locationSearchSchema = z
+  .object({
+    q: z.string().trim().min(1).max(120),
+    limit: z.coerce.number().int().min(1).max(50).default(20),
+  })
+  .strict();

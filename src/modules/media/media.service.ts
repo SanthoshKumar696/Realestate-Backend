@@ -14,7 +14,7 @@ import { mediaRepository } from "./media.repository";
 
 const allowedMimeTypes = new Set<string>(SUPPORTED_MEDIA_MIME_TYPES);
 
-const detectMimeType = (header: Buffer): SupportedMediaMimeType | null => {
+export const detectMimeType = (header: Buffer): SupportedMediaMimeType | null => {
   if (
     header.length >= 3 &&
     header[0] === 0xff &&

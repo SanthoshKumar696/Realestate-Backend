@@ -46,6 +46,9 @@ const mapDetails = (property: PropertyRecord) => {
 
 export const toPropertyResponse = (property: PropertyRecord) => ({
   id: property.id,
+  slug: property.slug ?? property.title.trim().toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "") + `-${property.id}`,
   title: property.title,
   description: property.description,
   category: {
@@ -57,6 +60,10 @@ export const toPropertyResponse = (property: PropertyRecord) => ({
     name: property.type.name,
   },
   purpose: property.purpose,
+  transactionType: property.purpose === "SALE" ? "BUY" : property.purpose,
+  possessionStatus: property.possessionStatus,
+  verificationStatus: property.verificationStatus,
+  ownershipType: property.ownershipType,
   area: {
     value: property.areaValue,
     unit: property.areaUnit,
@@ -88,6 +95,9 @@ export const toPropertyResponse = (property: PropertyRecord) => ({
     : null,
   details: mapDetails(property),
   amenities: property.amenities.map((link) => link.amenity.name),
+  coverImage: property.media.find((media) => media.type === "IMAGE")?.url ??
+    property.media.find((media) => media.sortOrder === 0)?.url ??
+    null,
   media: property.media.map((media) => ({
     id: media.id,
     type: media.type,
@@ -98,7 +108,6 @@ export const toPropertyResponse = (property: PropertyRecord) => ({
   })),
   seller: {
     name: property.owner.profile?.name ?? null,
-    phone: property.owner.phone,
   },
   listingStatus: property.listing?.status ?? null,
   publishedAt: property.listing?.publishedAt ?? null,

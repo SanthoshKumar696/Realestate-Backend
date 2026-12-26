@@ -29,6 +29,8 @@ const smtpSecureValue = process.env.SMTP_SECURE?.trim().toLowerCase();
 const localUploadDirectory =
   process.env.LOCAL_UPLOAD_DIRECTORY?.trim() ||
   process.env.LOCAL_MEDIA_DIRECTORY?.trim();
+const mediaStoragePath =
+  process.env.MEDIA_STORAGE_PATH?.trim() || localUploadDirectory;
 
 if (smtpConfigured && (!smtpHost || !emailFrom)) {
   throw new Error("SMTP_HOST and EMAIL_FROM are required when SMTP is configured");
@@ -54,8 +56,11 @@ export const env = {
   JWT_REFRESH_SECRET: process.env.JWT_REFRESH_SECRET!,
   CLIENT_URL: process.env.CLIENT_URL || "http://localhost:5173",
   API_BASE_URL: process.env.API_BASE_URL || `http://localhost:${port}`,
-  LOCAL_UPLOAD_DIRECTORY: localUploadDirectory
-    ? path.resolve(localUploadDirectory)
+  MEDIA_STORAGE_PATH: mediaStoragePath
+    ? path.resolve(mediaStoragePath)
+    : path.resolve(__dirname, "../../uploads"),
+  LOCAL_UPLOAD_DIRECTORY: mediaStoragePath
+    ? path.resolve(mediaStoragePath)
     : path.resolve(__dirname, "../../uploads"),
   SMTP: smtpConfigured
     ? {

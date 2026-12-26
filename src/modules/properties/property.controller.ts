@@ -9,7 +9,9 @@ import {
 import { propertyService } from "./property.service";
 import {
   createPropertySchema,
+  nearbyPropertySchema,
   propertySearchSchema,
+  searchSuggestionsSchema,
   updateListingStatusSchema,
   updatePropertySchema,
 } from "./property.validation";
@@ -59,6 +61,63 @@ export const propertyController = {
       res.status(200).json({
         success: true,
         message: "Latest properties retrieved",
+        data: { properties: result.items.map(toPropertyResponse) },
+        meta: result.pagination,
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async filters(req: Request, res: Response, next: NextFunction) {
+    try {
+      const input = parse(propertySearchSchema, req.query);
+      const filters = await propertyService.filterOptions(input);
+      res.status(200).json({
+        success: true,
+        message: "Property filter options retrieved",
+        data: filters,
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async facets(req: Request, res: Response, next: NextFunction) {
+    try {
+      const input = parse(propertySearchSchema, req.query);
+      const facets = await propertyService.facets(input);
+      res.status(200).json({
+        success: true,
+        message: "Property search facets retrieved",
+        data: facets,
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async suggestions(req: Request, res: Response, next: NextFunction) {
+    try {
+      const input = parse(searchSuggestionsSchema, req.query);
+      const suggestions = await propertyService.suggestions(input);
+      res.status(200).json({
+        success: true,
+        message: "Property search suggestions retrieved",
+        data: suggestions,
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async nearby(req: Request, res: Response, next: NextFunction) {
+    try {
+      const input = parse(nearbyPropertySchema, req.query);
+      const result = await propertyService.nearby(input);
+      res.status(200).json({
+        success: true,
+        message: "Nearby properties retrieved",
         data: { properties: result.items.map(toPropertyResponse) },
         meta: result.pagination,
       });

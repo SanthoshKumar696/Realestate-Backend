@@ -5,6 +5,26 @@ const router = Router();
 
 /**
  * @openapi
+ * /api/v1/locations/search:
+ *   get:
+ *     tags: [Locations]
+ *     summary: Search location hierarchies
+ *     parameters:
+ *       - in: query
+ *         name: q
+ *         required: true
+ *         schema: { type: string, minLength: 1, maxLength: 120 }
+ *       - in: query
+ *         name: limit
+ *         schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+ *     responses:
+ *       "200": { description: Deduplicated matching location hierarchies }
+ *       "400": { description: Invalid location search query }
+ */
+router.get("/search", locationController.search);
+
+/**
+ * @openapi
  * /api/v1/locations/suggest:
  *   get:
  *     tags: [Locations]

@@ -1,6 +1,7 @@
 import { ListingStatus, Prisma } from "@prisma/client";
 import { prisma } from "../../config/database";
 import { LocationField, LocationSuggestionInput } from "./location.types";
+import { LocationSearchInput } from "./location.types";
 
 const locationSearchWhere = (
   input: LocationSuggestionInput
@@ -154,5 +155,75 @@ export const locationRepository = {
       locationSearchWhere(input),
       input.limit
     );
+  },
+
+  async search(input: LocationSearchInput) {
+    const q = input.q.trim();
+    const rows = await prisma.propertyLocation.findMany({
+      where: {
+        OR: [
+          { country: { contains: q, mode: "insensitive" } },
+          { state: { contains: q, mode: "insensitive" } },
+          { district: { contains: q, mode: "insensitive" } },
+          { city: { contains: q, mode: "insensitive" } },
+          { locality: { contains: q, mode: "insensitive" } },
+          { pincode: { contains: q } },
+        ],
+        property: {
+          is: {
+            lifecycle: "ACTIVE",
+            availability: "AVAILABLE",
+            owner: { is: { accountStatus: "ACTIVE" } },
+            listing: { is: { status: ListingStatus.PUBLISHED } },
+          },
+        },
+      },
+      select: {
+        country: true,
+        state: true,
+        district: true,
+        city: true,
+        locality: true,
+        pincode: true,
+      },
+      take: Math.max(input.limit * 5, 100),
+    });
+
+    const seen = new Set<string>();
+    const suggestions = rows
+      .map((row) => {
+        const hierarchy = [
+          row.country,
+          row.state,
+          row.district,
+          row.city,
+          row.locality,
+          row.pincode,
+        ].filter((value): value is string => Boolean(value));
+        const id = hierarchy.join("|").toLowerCase();
+        const values = [row.country, row.state, row.district, row.city, row.locality, row.pincode]
+          .filter((value): value is string => Boolean(value));
+        const exact = values.some((value) => value.toLowerCase() === q.toLowerCase());
+        return {
+          id,
+          country: row.country,
+          state: row.state,
+          district: row.district,
+          city: row.city,
+          locality: row.locality,
+          pincode: row.pincode,
+          hierarchy,
+          exact,
+        };
+      })
+      .filter((row) => {
+        if (seen.has(row.id)) return false;
+        seen.add(row.id);
+        return true;
+      })
+      .sort((left, right) => Number(right.exact) - Number(left.exact))
+      .slice(0, input.limit);
+
+    return suggestions;
   },
 };

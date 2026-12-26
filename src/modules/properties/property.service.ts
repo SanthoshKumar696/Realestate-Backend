@@ -41,15 +41,16 @@ const detailFields: Record<DetailKind, readonly (keyof PropertyDetailsInput)[]> 
   ],
   land: [
     "plotDimensions", "plotWidthMeters", "plotLengthMeters", "surveyNumber",
-    "subdivisionNumber", "layoutName", "roadWidthMeters", "facing", "cornerPlot",
-    "boundaryWall", "approvalStatus", "waterAvailable", "electricityAvailable",
+    "subdivisionNumber", "layoutName", "roadWidthMeters", "frontageMeters",
+    "zoningType", "facing", "cornerPlot", "boundaryWall", "approvalStatus",
+    "waterAvailable", "electricityAvailable",
   ],
   agricultural: [
     "surveyNumber", "soilType", "irrigation", "waterSource", "borewell",
     "electricityAvailable", "cropInformation", "roadAccess", "landClassification",
   ],
   commercial: [
-    "commercialType", "carpetAreaSquareMeters", "builtUpAreaSquareMeters",
+    "commercialType", "buildingType", "carpetAreaSquareMeters", "builtUpAreaSquareMeters",
     "floorNumber", "totalFloors", "parkingSpaces", "furnishing", "washrooms",
     "powerCapacityKw", "suitableBusinessType",
   ],
@@ -124,10 +125,12 @@ const toDetailRecord = (
         plotDimensions: details.plotDimensions,
         plotWidthMeters: details.plotWidthMeters,
         plotLengthMeters: details.plotLengthMeters,
+        frontageMeters: details.frontageMeters,
         surveyNumber: details.surveyNumber,
         subdivisionNumber: details.subdivisionNumber,
         layoutName: details.layoutName,
         roadWidthMeters: details.roadWidthMeters,
+        zoningType: details.zoningType,
         facing: details.facing,
         cornerPlot: details.cornerPlot,
         boundaryWall: details.boundaryWall,
@@ -154,6 +157,7 @@ const toDetailRecord = (
     case "commercial": {
       const data: Prisma.CommercialDetailsCreateWithoutPropertyInput = {
         commercialType: details.commercialType,
+        buildingType: details.buildingType,
         carpetAreaSquareMeters: details.carpetAreaSquareMeters,
         builtUpAreaSquareMeters: details.builtUpAreaSquareMeters,
         floorNumber: details.floorNumber,
@@ -198,6 +202,22 @@ export const propertyService = {
 
   search(input: PropertySearchInput) {
     return propertyRepository.search(input);
+  },
+
+  filterOptions(input: PropertySearchInput) {
+    return propertyRepository.filterOptions(input);
+  },
+
+  facets(input: PropertySearchInput) {
+    return propertyRepository.facets(input);
+  },
+
+  suggestions(input: { q: string; limit: number }) {
+    return propertyRepository.suggestions(input);
+  },
+
+  nearby(input: Parameters<typeof propertyRepository.nearby>[0]) {
+    return propertyRepository.nearby(input);
   },
 
   async getPublic(id: number) {

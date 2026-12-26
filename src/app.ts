@@ -1,5 +1,6 @@
 
 import express from "express";
+import path from "node:path";
 import cors from "cors";
 import helmet from "helmet";
 import pinoHttp from "pino-http";
@@ -28,6 +29,18 @@ app.use(
 );
 app.use(express.json({ limit: "2mb" }));
 app.use(express.urlencoded({ extended: true }));
+
+app.use(
+  "/uploads/properties",
+  express.static(path.join(env.MEDIA_STORAGE_PATH, "properties"), {
+    dotfiles: "deny",
+    index: false,
+    immutable: true,
+    maxAge: "1y",
+    setHeaders: (res) =>
+      res.setHeader("Cross-Origin-Resource-Policy", "cross-origin"),
+  })
+);
 
 app.get("/docs.json", (_req, res) => {
   res.status(200).json(swaggerSpec);

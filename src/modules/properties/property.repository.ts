@@ -35,6 +35,31 @@ const normalizeAmenitySlug = (value: string): string =>
 const normalizeCatalogSlug = (value: string): string =>
   value.trim().toLowerCase().replace(/[\s_]+/g, "-");
 
+const haversineDistanceKm = (
+  latitude1: number,
+  longitude1: number,
+  latitude2: number,
+  longitude2: number
+): number => {
+  const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
+  const latitudeDelta = toRadians(latitude2 - latitude1);
+  const longitudeDelta = toRadians(longitude2 - longitude1);
+  const firstLatitude = toRadians(latitude1);
+  const secondLatitude = toRadians(latitude2);
+  const a =
+    Math.sin(latitudeDelta / 2) ** 2 +
+    Math.cos(firstLatitude) *
+      Math.cos(secondLatitude) *
+      Math.sin(longitudeDelta / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - Math.min(a, 1)));
+};
+
+const toPropertySlug = (title: string, idHint?: number): string =>
+  `${title.trim().toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .replace(/-{2,}/g, "-") || "property"}${idHint ? `-${idHint}` : ""}`;
+
 const amenityIdPattern = /^\d+$/;
 
 const resolveAmenityIds = async (values: string[]): Promise<number[]> => {
@@ -102,7 +127,6 @@ export const propertyInclude = {
   media: { orderBy: { sortOrder: "asc" as const } },
   owner: {
     select: {
-      phone: true,
       profile: { select: { name: true } },
     },
   },
@@ -164,6 +188,16 @@ export const buildPropertySearchWhere = (
   input: PropertySearchInput
 ): Prisma.PropertyWhereInput => {
   const andFilters: Prisma.PropertyWhereInput[] = [
+    ...(input.keyword
+      ? [{
+          OR: [
+            { title: { contains: input.keyword, mode: "insensitive" as const } },
+            { description: { contains: input.keyword, mode: "insensitive" as const } },
+            { category: { is: { name: { contains: input.keyword, mode: "insensitive" as const } } } },
+            { type: { is: { name: { contains: input.keyword, mode: "insensitive" as const } } } },
+          ],
+        }]
+      : []),
     ...(input.location
       ? [
           {
@@ -202,6 +236,7 @@ export const buildPropertySearchWhere = (
           },
         ]
       : []),
+    ...(input.categoryId ? [{ categoryId: input.categoryId }] : []),
     ...(input.category
       ? [{ category: { is: { slug: input.category } } }]
       : []),
@@ -224,6 +259,7 @@ export const buildPropertySearchWhere = (
           },
         ]
       : []),
+    ...(input.propertyTypeId ? [{ typeId: input.propertyTypeId }] : []),
     ...(input.type ? [{ type: { is: { slug: input.type } } }] : []),
     ...(input.bhk === undefined
       ? []
@@ -235,6 +271,69 @@ export const buildPropertySearchWhere = (
             ],
           },
         ]),
+    ...(input.roadWidth === undefined
+      ? []
+      : [{
+          OR: [
+            { landDetails: { is: { roadWidthMeters: { gte: input.roadWidth } } } },
+            { industrialDetails: { is: { roadWidthMeters: { gte: input.roadWidth } } } },
+          ],
+        }]),
+    ...(input.frontage === undefined
+      ? []
+      : [{ landDetails: { is: { frontageMeters: { gte: input.frontage } } } }]),
+    ...(input.zoningType === undefined
+      ? []
+      : [{ landDetails: { is: { zoningType: { equals: input.zoningType, mode: "insensitive" as const } } } }]),
+    ...(input.buildingType === undefined
+      ? []
+      : [{ commercialDetails: { is: { buildingType: { equals: input.buildingType, mode: "insensitive" as const } } } }]),
+    ...(input.powerCapacity === undefined
+      ? []
+      : [{
+          OR: [
+            { commercialDetails: { is: { powerCapacityKw: { gte: input.powerCapacity } } } },
+            { industrialDetails: { is: { powerCapacityKw: { gte: input.powerCapacity } } } },
+          ],
+        }]),
+    ...(input.ceilingHeight === undefined
+      ? []
+      : [{ industrialDetails: { is: { ceilingHeightMeters: { gte: input.ceilingHeight } } } }]),
+    ...(input.parkingSpaces === undefined
+      ? []
+      : [{
+          OR: [
+            { apartmentDetails: { is: { parkingSpaces: { gte: input.parkingSpaces } } } },
+            { houseDetails: { is: { parkingSpaces: { gte: input.parkingSpaces } } } },
+            { commercialDetails: { is: { parkingSpaces: { gte: input.parkingSpaces } } } },
+          ],
+        }]),
+    ...(input.loadingFacilities === undefined
+      ? []
+      : [{ industrialDetails: { is: { loadingFacilities: input.loadingFacilities } } }]),
+    ...(input.industrialUsage === undefined
+      ? []
+      : [{ industrialDetails: { is: { industrialUsage: { contains: input.industrialUsage, mode: "insensitive" as const } } } }]),
+    ...(input.balconies === undefined
+      ? []
+      : [{ apartmentDetails: { is: { balconies: { gte: input.balconies } } } }]),
+    ...(input.floorNumber === undefined
+      ? []
+      : [{
+          OR: [
+            { apartmentDetails: { is: { floorNumber: input.floorNumber } } },
+            { commercialDetails: { is: { floorNumber: input.floorNumber } } },
+          ],
+        }]),
+    ...(input.totalFloors === undefined
+      ? []
+      : [{
+          OR: [
+            { apartmentDetails: { is: { totalFloors: input.totalFloors } } },
+            { houseDetails: { is: { totalFloors: input.totalFloors } } },
+            { commercialDetails: { is: { totalFloors: input.totalFloors } } },
+          ],
+        }]),
     ...(input.bedrooms === undefined
       ? []
       : [
@@ -245,6 +344,22 @@ export const buildPropertySearchWhere = (
             ],
           },
         ]),
+    ...(input.minBedrooms === undefined
+      ? []
+      : [{
+          OR: [
+            { apartmentDetails: { is: { bedrooms: { gte: input.minBedrooms } } } },
+            { houseDetails: { is: { bedrooms: { gte: input.minBedrooms } } } },
+          ],
+        }]),
+    ...(input.maxBedrooms === undefined
+      ? []
+      : [{
+          OR: [
+            { apartmentDetails: { is: { bedrooms: { lte: input.maxBedrooms } } } },
+            { houseDetails: { is: { bedrooms: { lte: input.maxBedrooms } } } },
+          ],
+        }]),
     ...(input.bathrooms === undefined
       ? []
       : [
@@ -256,19 +371,19 @@ export const buildPropertySearchWhere = (
             ],
           },
         ]),
-    ...(input.maxPropertyAge === undefined
+    ...((input.propertyAge ?? input.maxPropertyAge) === undefined
       ? []
       : [
           {
             OR: [
               {
                 apartmentDetails: {
-                  is: { buildingAgeYears: { lte: input.maxPropertyAge } },
+                  is: { buildingAgeYears: { lte: (input.propertyAge ?? input.maxPropertyAge)! } },
                 },
               },
               {
                 houseDetails: {
-                  is: { propertyAgeYears: { lte: input.maxPropertyAge } },
+                  is: { propertyAgeYears: { lte: (input.propertyAge ?? input.maxPropertyAge)! } },
                 },
               },
             ],
@@ -296,14 +411,14 @@ export const buildPropertySearchWhere = (
             ],
           },
         ]),
-    ...(input.approvalStatus === undefined
+    ...((input.landApprovalStatus ?? input.approvalStatus) === undefined
       ? []
       : [
           {
             landDetails: {
               is: {
                 approvalStatus: {
-                  equals: input.approvalStatus,
+                  equals: (input.landApprovalStatus ?? input.approvalStatus)!,
                   mode: "insensitive" as const,
                 },
               },
@@ -340,13 +455,36 @@ export const buildPropertySearchWhere = (
                 },
               },
         ]),
+    ...input.amenities.map((amenity) => ({
+      amenities: {
+        some: {
+          amenity: {
+              is: amenityIdPattern.test(amenity)
+                ? { id: Number(amenity) }
+                : {
+                    OR: [
+                      { slug: normalizeAmenitySlug(amenity) },
+                      { name: { equals: amenity, mode: "insensitive" as const } },
+                    ],
+                  },
+          },
+        },
+      },
+    })),
   ];
 
   return {
     lifecycle: "ACTIVE",
     availability: input.availability ?? "AVAILABLE",
     owner: { is: { accountStatus: "ACTIVE" } },
-    purpose: input.purpose,
+    purpose: input.transactionType ?? input.purpose,
+    possessionStatus: input.possessionStatus,
+    verificationStatus: input.verificationStatus,
+    ownershipType: input.ownershipType,
+    createdAt:
+      input.postedWithin === undefined
+        ? undefined
+        : { gte: new Date(Date.now() - input.postedWithin * 24 * 60 * 60 * 1000) },
     listing: {
       is: {
         status: ListingStatus.PUBLISHED,
@@ -374,6 +512,26 @@ export const buildPropertySearchWhere = (
           ? { contains: input.locality, mode: "insensitive" }
           : undefined,
         pincode: input.pincode,
+        ...(input.latitude !== undefined &&
+        input.longitude !== undefined &&
+        input.radius !== undefined
+          ? {
+              latitude: {
+                gte: input.latitude - input.radius / 111,
+                lte: input.latitude + input.radius / 111,
+              },
+              longitude: {
+                gte:
+                  input.longitude -
+                  input.radius /
+                    (111 * Math.max(Math.cos((input.latitude * Math.PI) / 180), 0.1)),
+                lte:
+                  input.longitude +
+                  input.radius /
+                    (111 * Math.max(Math.cos((input.latitude * Math.PI) / 180), 0.1)),
+              },
+            }
+          : {}),
       },
     },
     pricing: {
@@ -382,6 +540,7 @@ export const buildPropertySearchWhere = (
           gte: input.minPrice,
           lte: input.maxPrice,
         },
+        ...(input.pricePeriod ? { rentPeriod: input.pricePeriod } : {}),
       },
     },
     areaSquareMeters: {
@@ -404,12 +563,7 @@ export const buildPropertySearchWhere = (
                     .filter((amenity) => amenityIdPattern.test(amenity))
                     .map((id) => ({ id: Number(id) })),
                   { slug: { in: input.amenities.map(normalizeAmenitySlug) } },
-                  {
-                    name: {
-                      in: input.amenities,
-                      mode: "insensitive",
-                    },
-                  },
+                  { name: { in: input.amenities, mode: "insensitive" as const } },
                 ],
               },
             },
@@ -514,6 +668,241 @@ export const propertyRepository = {
     };
   },
 
+  async filterOptions(input: PropertySearchInput) {
+    const where = buildPropertySearchWhere(input);
+    const [categories, amenities, priceRange, areaRange, locations] =
+      await Promise.all([
+        prisma.propertyCategory.findMany({
+          where: { properties: { some: where } },
+          include: { types: { orderBy: { name: "asc" } } },
+          orderBy: { name: "asc" },
+        }),
+        prisma.amenity.findMany({
+          where: { isActive: true, propertyLinks: { some: { property: { is: where } } } },
+          select: { id: true, name: true, slug: true },
+          orderBy: { name: "asc" },
+        }),
+        prisma.propertyPricing.aggregate({
+          where: { property: { is: where } },
+          _min: { amount: true },
+          _max: { amount: true },
+        }),
+        prisma.property.aggregate({
+          where,
+          _min: { areaSquareMeters: true },
+          _max: { areaSquareMeters: true },
+        }),
+        prisma.propertyLocation.findMany({
+          where: { property: { is: where } },
+          select: { country: true, state: true, district: true, city: true, locality: true, pincode: true },
+          take: 500,
+        }),
+      ]);
+
+    const applicableCategoryFilters = {
+      Residential: ["bedrooms", "bathrooms", "balconies", "furnishingStatus", "facing", "floorNumber", "totalFloors", "propertyAge"],
+      Land: ["landApprovalStatus", "landType", "roadWidth", "frontage", "zoningType"],
+      Commercial: ["buildingType", "parkingSpaces", "furnishingStatus", "powerCapacity"],
+      Industrial: ["powerCapacity", "ceilingHeight", "parkingSpaces", "loadingFacilities", "industrialUsage"],
+    };
+
+    return {
+      categories: categories.map((category) => ({
+        id: category.id,
+        slug: category.slug,
+        name: category.name,
+        types: category.types.map((type) => ({ id: type.id, slug: type.slug, name: type.name })),
+      })),
+      transactionTypes: ["BUY", "RENT", "LEASE"],
+      amenities,
+      priceRange: { min: priceRange._min.amount, max: priceRange._max.amount, currency: "INR" },
+      areaRange: { min: areaRange._min.areaSquareMeters, max: areaRange._max.areaSquareMeters, unit: "SQ_METER" },
+      applicableCategoryFilters,
+      locations: locations
+        .map((location) => ({
+          country: location.country,
+          state: location.state,
+          district: location.district,
+          city: location.city,
+          locality: location.locality,
+          pincode: location.pincode,
+        }))
+        .filter((location, index, all) =>
+          all.findIndex((item) => JSON.stringify(item) === JSON.stringify(location)) === index
+        )
+        .slice(0, 500),
+    };
+  },
+
+  async facets(input: PropertySearchInput) {
+    const where = buildPropertySearchWhere(input);
+    const rows = await prisma.property.findMany({
+      where,
+      select: {
+        purpose: true,
+        possessionStatus: true,
+        category: { select: { id: true, name: true, slug: true } },
+        type: { select: { id: true, name: true, slug: true } },
+        location: { select: { country: true, state: true, district: true, city: true, locality: true, pincode: true } },
+        apartmentDetails: { select: { furnishing: true } },
+        houseDetails: { select: { furnishing: true } },
+        commercialDetails: { select: { furnishing: true } },
+        amenities: { select: { amenity: { select: { id: true, name: true, slug: true } } } },
+        pricing: { select: { amount: true } },
+        areaSquareMeters: true,
+      },
+    });
+
+    const countBy = <T extends string>(values: T[]) =>
+      values.reduce<Record<string, number>>((counts, value) => {
+        counts[value] = (counts[value] ?? 0) + 1;
+        return counts;
+      }, {});
+
+    const categories = countBy(rows.map((row) => row.category.name));
+    const propertyTypes = countBy(rows.map((row) => row.type.name));
+    const transactionTypes = countBy(rows.map((row) => row.purpose === "SALE" ? "BUY" : row.purpose));
+    const possessions = countBy(rows.map((row) => row.possessionStatus));
+    const furnishing = countBy(rows.flatMap((row) =>
+      row.apartmentDetails?.furnishing ??
+      row.houseDetails?.furnishing ??
+      row.commercialDetails?.furnishing
+        ? [((row.apartmentDetails?.furnishing ??
+            row.houseDetails?.furnishing ??
+            row.commercialDetails?.furnishing) as string)]
+        : []
+    ));
+    const amenityCounts = countBy(rows.flatMap((row) => row.amenities.map((link) => link.amenity.name)));
+    const locationCounts = countBy(rows.flatMap((row) =>
+      row.location?.city ? [row.location.city] : []
+    ));
+
+    const amounts = rows.flatMap((row) => row.pricing ? [Number(row.pricing.amount)] : []);
+    const priceBuckets = [
+      { label: "Under 25 lakh", count: amounts.filter((amount) => amount < 2500000).length },
+      { label: "25 lakh - 1 crore", count: amounts.filter((amount) => amount >= 2500000 && amount < 10000000).length },
+      { label: "1 crore - 5 crore", count: amounts.filter((amount) => amount >= 10000000 && amount < 50000000).length },
+      { label: "5 crore+", count: amounts.filter((amount) => amount >= 50000000).length },
+    ];
+
+    return {
+      categories,
+      propertyTypes,
+      transactionTypes,
+      locations: locationCounts,
+      priceRanges: priceBuckets,
+      amenities: amenityCounts,
+      furnishing,
+      possessionStatus: possessions,
+    };
+  },
+
+  async suggestions(input: { q: string; limit: number }) {
+    const q = input.q.trim();
+    const [categories, types, locations, amenities] = await Promise.all([
+      prisma.propertyCategory.findMany({
+        where: { name: { contains: q, mode: "insensitive" } },
+        select: { id: true, name: true, slug: true },
+        take: input.limit,
+      }),
+      prisma.propertyType.findMany({
+        where: { name: { contains: q, mode: "insensitive" } },
+        select: { id: true, name: true, slug: true },
+        take: input.limit,
+      }),
+      prisma.propertyLocation.findMany({
+        where: {
+          OR: [
+            { city: { contains: q, mode: "insensitive" } },
+            { locality: { contains: q, mode: "insensitive" } },
+          ],
+          property: { is: { lifecycle: "ACTIVE", listing: { is: { status: ListingStatus.PUBLISHED } } } },
+        },
+        select: { city: true, locality: true, pincode: true },
+        take: input.limit * 5,
+      }),
+      prisma.amenity.findMany({
+        where: { isActive: true, name: { contains: q, mode: "insensitive" } },
+        select: { id: true, name: true, slug: true },
+        take: input.limit,
+      }),
+    ]);
+
+    const cities = [...new Set(locations.map((row) => row.city).filter(Boolean))].slice(0, input.limit);
+    const localities = [...new Set(locations.map((row) => row.locality).filter((value): value is string => Boolean(value)))].slice(0, input.limit);
+    return {
+      categories,
+      propertyTypes: types,
+      cities,
+      localities,
+      amenities,
+      popularSearches: categories.slice(0, 3).map((item) => item.name),
+    };
+  },
+
+  async nearby(input: {
+    latitude: number;
+    longitude: number;
+    radius: number;
+    transactionType?: "SALE" | "RENT" | "LEASE";
+    purpose?: "SALE" | "RENT" | "LEASE";
+    categoryName?: string;
+    categoryId?: number;
+    page: number;
+    limit: number;
+  }) {
+    const latDegree = input.radius / 111;
+    const lonDegree = input.radius / (111 * Math.max(Math.cos(input.latitude * Math.PI / 180), 0.1));
+    const where: Prisma.PropertyWhereInput = {
+      lifecycle: "ACTIVE",
+      availability: "AVAILABLE",
+      owner: { is: { accountStatus: "ACTIVE" } },
+      listing: { is: { status: ListingStatus.PUBLISHED } },
+      purpose: input.transactionType ?? input.purpose,
+      categoryId: input.categoryId,
+      category: input.categoryName
+        ? { is: {
+            OR: [
+              { slug: normalizeCatalogSlug(input.categoryName) },
+              { name: { equals: input.categoryName, mode: "insensitive" } },
+            ],
+          } }
+        : undefined,
+      location: {
+        is: {
+          latitude: { gte: input.latitude - latDegree, lte: input.latitude + latDegree },
+          longitude: { gte: input.longitude - lonDegree, lte: input.longitude + lonDegree },
+        },
+      },
+    };
+    const candidates = await prisma.property.findMany({
+      where,
+      include: propertyInclude,
+    });
+    const withDistance = candidates
+      .flatMap((property) => {
+        const lat = property.location?.latitude;
+        const lon = property.location?.longitude;
+        if (lat === null || lat === undefined || lon === null || lon === undefined) return [];
+        const distance = haversineDistanceKm(
+          input.latitude,
+          input.longitude,
+          Number(lat),
+          Number(lon)
+        );
+        return distance <= input.radius ? [{ property, distance }] : [];
+      })
+      .sort((left, right) => left.distance - right.distance);
+    const total = withDistance.length;
+    const items = withDistance
+      .slice((input.page - 1) * input.limit, input.page * input.limit)
+      .map(({ property }) => property);
+    return {
+      items,
+      pagination: buildPropertySearchPagination(input.page, input.limit, total),
+    };
+  },
+
   findPublicById(id: number) {
     return prisma.property.findFirst({
       where: {
@@ -543,10 +932,14 @@ export const propertyRepository = {
         owner: { connect: { id: ownerId } },
         category: { connect: { id: categoryId } },
         type: { connect: { id: typeId } },
+        slug: input.slug ?? toPropertySlug(input.title),
         title: input.title,
         description: input.description,
         purpose: input.purpose,
         availability: input.availability,
+        possessionStatus: input.possessionStatus,
+        verificationStatus: input.verificationStatus,
+        ownershipType: input.ownershipType,
         areaValue: input.areaValue,
         areaUnit: input.areaUnit,
         areaSquareMeters: areaToSquareMeters(input.areaValue, input.areaUnit),
@@ -628,10 +1021,14 @@ export const propertyRepository = {
       await transaction.property.update({
         where: { id },
         data: {
+          slug: input.slug,
           title: input.title,
           description: input.description,
           purpose: input.purpose,
           availability: input.availability,
+          possessionStatus: input.possessionStatus,
+          verificationStatus: input.verificationStatus,
+          ownershipType: input.ownershipType,
           areaValue: input.areaValue,
           areaUnit: input.areaUnit,
           areaSquareMeters:

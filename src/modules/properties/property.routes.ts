@@ -70,7 +70,7 @@ export const sellerPropertyRouter = Router();
  *                     details: { kind: apartment, values: { bhk: 2 } }
  *                     amenities: []
  *                     media: []
- *                     seller: { name: Seller, phone: "+910000000000" }
+ *                     seller: { name: Seller }
  *                     createdAt: "2026-12-10T10:00:00.000Z"
  *               meta: { page: 1, limit: 20, total: 1, totalPages: 1, hasNextPage: false, hasPreviousPage: false }
  *       "400": { description: Invalid search filter, range, sorting, or pagination value }
@@ -135,6 +135,73 @@ publicPropertyRouter.get("/search", propertyController.search);
 
 /**
  * @openapi
+ * /api/v1/properties/filters:
+ *   get:
+ *     tags: [Properties]
+ *     summary: Get dynamic property filter options
+ *     parameters:
+ *       - { in: query, name: transactionType, schema: { type: string, enum: [BUY, RENT, LEASE] } }
+ *       - { in: query, name: categoryId, schema: { type: integer } }
+ *       - { in: query, name: categoryName, schema: { type: string } }
+ *       - { in: query, name: city, schema: { type: string } }
+ *       - { in: query, name: locality, schema: { type: string } }
+ *     responses:
+ *       "200": { description: Available categories, types, amenities, ranges and category filters }
+ */
+publicPropertyRouter.get("/filters", propertyController.filters);
+
+/**
+ * @openapi
+ * /api/v1/properties/search/facets:
+ *   get:
+ *     tags: [Properties]
+ *     summary: Get dynamic search facet counts
+ *     parameters:
+ *       - { in: query, name: keyword, schema: { type: string } }
+ *       - { in: query, name: transactionType, schema: { type: string, enum: [BUY, RENT, LEASE] } }
+ *       - { in: query, name: categoryName, schema: { type: string } }
+ *       - { in: query, name: city, schema: { type: string } }
+ *     responses:
+ *       "200": { description: Counts by category, type, transaction, location and amenities }
+ */
+publicPropertyRouter.get("/search/facets", propertyController.facets);
+
+/**
+ * @openapi
+ * /api/v1/properties/search/suggestions:
+ *   get:
+ *     tags: [Properties]
+ *     summary: Get property search suggestions
+ *     parameters:
+ *       - { in: query, name: q, required: true, schema: { type: string, minLength: 1 } }
+ *       - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 50, default: 10 } }
+ *     responses:
+ *       "200": { description: Relevant category, type, city and locality suggestions }
+ */
+publicPropertyRouter.get("/search/suggestions", propertyController.suggestions);
+
+/**
+ * @openapi
+ * /api/v1/properties/nearby:
+ *   get:
+ *     tags: [Properties]
+ *     summary: Search nearby properties by coordinates
+ *     parameters:
+ *       - { in: query, name: latitude, required: true, schema: { type: number, minimum: -90, maximum: 90 } }
+ *       - { in: query, name: longitude, required: true, schema: { type: number, minimum: -180, maximum: 180 } }
+ *       - { in: query, name: radius, schema: { type: number, minimum: 0.1, maximum: 500, default: 10, description: Radius in kilometres } }
+ *       - { in: query, name: transactionType, schema: { type: string, enum: [BUY, RENT, LEASE] } }
+ *       - { in: query, name: categoryName, schema: { type: string } }
+ *       - { in: query, name: page, schema: { type: integer, minimum: 1, default: 1 } }
+ *       - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+ *     responses:
+ *       "200": { description: Nearby properties sorted by distance }
+ *       "400": { description: Invalid nearby search parameters }
+ */
+publicPropertyRouter.get("/nearby", propertyController.nearby);
+
+/**
+ * @openapi
  * /api/v1/properties/latest:
  *   get:
  *     tags: [Properties]
@@ -162,14 +229,14 @@ publicPropertyRouter.get("/categories", propertyController.listCategories);
  * /api/v1/properties/{id}:
  *   get:
  *     tags: [Properties]
- *     summary: Get a published property and public owner contact
+ *     summary: Get a published property and public seller name
  *     parameters:
  *       - in: path
  *         name: id
  *         required: true
  *         schema: { type: integer, minimum: 1 }
  *     responses:
- *       "200": { description: Property details, media, location and owner name/phone }
+ *       "200": { description: Property details, media, location and public seller name }
  *       "404": { description: Published property not found }
  */
 publicPropertyRouter.get("/:id", propertyController.getPublic);

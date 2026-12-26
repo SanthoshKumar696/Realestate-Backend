@@ -79,6 +79,25 @@ enum Furnishing {
   FURNISHED
 }
 
+enum PossessionStatus {
+  READY_TO_MOVE
+  UNDER_CONSTRUCTION
+  IMMEDIATE
+}
+
+enum VerificationStatus {
+  UNVERIFIED
+  PENDING
+  VERIFIED
+}
+
+enum OwnershipType {
+  FREEHOLD
+  LEASEHOLD
+  CO_OPERATIVE
+  POWER_OF_ATTORNEY
+}
+
 enum RentPeriod {
   DAILY
   WEEKLY
@@ -213,9 +232,13 @@ model Property {
   ownerId             Int
   categoryId          Int
   typeId              Int
+  slug                String?              @unique @db.VarChar(220)
   title               String               @db.VarChar(180)
   description         String               @db.Text
   purpose             PropertyPurpose
+  possessionStatus    PossessionStatus     @default(READY_TO_MOVE)
+  verificationStatus  VerificationStatus   @default(UNVERIFIED)
+  ownershipType       OwnershipType?
   areaValue           Decimal              @db.Decimal(14, 4)
   areaUnit            AreaUnit
   areaSquareMeters    Decimal              @db.Decimal(18, 4)
@@ -346,10 +369,12 @@ model LandDetails {
   plotDimensions       String?  @db.VarChar(100)
   plotWidthMeters      Decimal? @db.Decimal(12, 4)
   plotLengthMeters     Decimal? @db.Decimal(12, 4)
+  frontageMeters       Decimal? @db.Decimal(12, 4)
   surveyNumber         String?  @db.VarChar(80)
   subdivisionNumber    String?  @db.VarChar(80)
   layoutName           String?  @db.VarChar(120)
   roadWidthMeters      Decimal? @db.Decimal(10, 3)
+  zoningType           String?  @db.VarChar(100)
   facing               String?  @db.VarChar(30)
   cornerPlot           Boolean?
   boundaryWall         Boolean?
@@ -376,6 +401,7 @@ model AgriculturalDetails {
 model CommercialDetails {
   propertyId              Int         @id
   commercialType          String?     @db.VarChar(80)
+  buildingType            String?     @db.VarChar(100)
   carpetAreaSquareMeters  Decimal?    @db.Decimal(14, 4)
   builtUpAreaSquareMeters Decimal?    @db.Decimal(14, 4)
   floorNumber             Int?

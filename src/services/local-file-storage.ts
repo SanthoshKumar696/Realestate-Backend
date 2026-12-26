@@ -30,9 +30,9 @@ export const createLocalFileStorage = (
   if (!/^[a-z][a-z-]*$/.test(area)) {
     throw new Error("Invalid local storage area");
   }
-  const storageDirectory = path.join(env.LOCAL_UPLOAD_DIRECTORY, area);
+  const storageDirectory = path.join(env.MEDIA_STORAGE_PATH, area);
   const temporaryDirectory = path.join(
-    env.LOCAL_UPLOAD_DIRECTORY,
+    env.MEDIA_STORAGE_PATH,
     ".tmp",
     area
   );

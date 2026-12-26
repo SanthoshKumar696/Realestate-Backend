@@ -51,6 +51,10 @@ export const swaggerSpec = swaggerJsdoc({
         name: "Documents",
         description: "Owner-only private property documents",
       },
+      {
+        name: "Uploads",
+        description: "Authenticated property image uploads",
+      },
     ],
     components: {
       securitySchemes: {
