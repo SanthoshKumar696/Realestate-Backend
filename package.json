@@ -9,6 +9,7 @@
     "build": "tsc",
     "check": "tsc --noEmit",
     "test:properties": "node --import tsx --test tests/property-validation.test.ts",
+    "test:uploads": "node --import tsx --test tests/image-upload.test.ts tests/property-media-update.test.ts tests/property-multipart.test.ts",
     "test:auth": "node --import tsx --test tests/buyer-authentication.test.ts",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",

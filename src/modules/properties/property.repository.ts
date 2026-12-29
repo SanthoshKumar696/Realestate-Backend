@@ -1068,19 +1068,46 @@ export const propertyRepository = {
         }
       }
 
-      if (input.media) {
-        await transaction.propertyMedia.deleteMany({ where: { propertyId: id } });
-        if (input.media.length) {
-          await transaction.propertyMedia.createMany({
-            data: normalizeMediaOrder(input.media).map((item) => ({
-              propertyId: id,
-              type: item.type,
-              url: item.url,
-              altText: item.altText,
-              sortOrder: item.sortOrder,
-            })),
-          });
+      if (input.media !== undefined) {
+        const existingMedia = await transaction.propertyMedia.findMany({
+          where: { propertyId: id },
+          select: { id: true, url: true },
+        });
+        const unmatchedMedia = [...existingMedia];
+        const retainedIds: number[] = [];
+        for (const [sortOrder, item] of normalizeMediaOrder(input.media).entries()) {
+          const existingIndex = unmatchedMedia.findIndex(
+            (media) => media.url === item.url
+          );
+          if (existingIndex >= 0) {
+            const [existing] = unmatchedMedia.splice(existingIndex, 1);
+            retainedIds.push(existing.id);
+            await transaction.propertyMedia.update({
+              where: { id: existing.id },
+              data: {
+                type: item.type,
+                altText: item.altText,
+                sortOrder,
+              },
+            });
+          } else {
+            await transaction.propertyMedia.create({
+              data: {
+                propertyId: id,
+                type: item.type,
+                url: item.url,
+                altText: item.altText,
+                sortOrder,
+              },
+            });
+          }
         }
+        await transaction.propertyMedia.deleteMany({
+          where: {
+            propertyId: id,
+            ...(retainedIds.length ? { id: { notIn: retainedIds } } : {}),
+          },
+        });
       }
 
       if (detail) {

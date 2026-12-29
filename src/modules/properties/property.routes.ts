@@ -1,5 +1,9 @@
 import { Router } from "express";
 import { authenticate, requireRole } from "../../middleware/authenticate";
+import {
+  enforceImageUploadRequestLimit,
+  receivePropertyImages,
+} from "../uploads/upload.middleware";
 import { propertyController } from "./property.controller";
 
 export const publicPropertyRouter = Router();
@@ -269,48 +273,56 @@ sellerPropertyRouter.get("/", propertyController.listOwned);
  *     requestBody:
  *       required: true
  *       content:
- *         application/json:
+ *         multipart/form-data:
  *           schema:
  *             type: object
- *             description: Required fields are categoryName, typeName, title, description, purpose, areaValue, areaUnit, price, and location. Details, amenities, media, rentPeriod, and deposit are optional. Omit media to create a listing and upload images later.
+ *             description: Send location, details, amenities, and media as JSON strings. The images field accepts local files; media is an optional JSON array of external media URLs.
  *             required: [categoryName, typeName, title, description, purpose, areaValue, areaUnit, price, location]
  *             properties:
  *               categoryName: { type: string, description: Category name, such as Residential }
  *               typeName: { type: string, description: Property type name, such as Apartment }
+ *               slug: { type: string }
  *               title: { type: string }
  *               description: { type: string }
  *               purpose: { type: string, enum: [SALE, RENT, LEASE] }
  *               availability: { type: string, enum: [AVAILABLE, UNDER_OFFER, UNAVAILABLE] }
+ *               possessionStatus: { type: string, enum: [READY_TO_MOVE, UNDER_CONSTRUCTION, IMMEDIATE] }
+ *               verificationStatus: { type: string, enum: [UNVERIFIED, PENDING, VERIFIED] }
+ *               ownershipType: { type: string, enum: [FREEHOLD, LEASEHOLD, CO_OPERATIVE, POWER_OF_ATTORNEY] }
  *               areaValue: { type: number }
  *               areaUnit: { type: string, enum: [SQ_METER, SQ_FEET, ACRE, CENT, GROUND, HECTARE] }
  *               price: { type: number }
  *               currency: { type: string, default: INR }
  *               priceNegotiable: { type: boolean, default: false }
- *               rentPeriod: { type: string, nullable: true, enum: [DAILY, WEEKLY, MONTHLY, YEARLY], description: Required for RENT; optional for LEASE; omit or set null for SALE }
- *               deposit: { type: number, minimum: 0 }
+ *               rentPeriod: { type: string, nullable: true, enum: [DAILY, WEEKLY, MONTHLY, YEARLY], description: Required for RENT; optional for LEASE; omit, leave empty, or set null for SALE }
+ *               deposit: { type: number, minimum: 0, description: Optional; an empty field is treated as omitted }
  *               publish: { type: boolean }
- *               location:
- *                 type: object
- *                 required: [address, district, pincode, state, city]
- *                 properties:
- *                   address: { type: string }
- *                   district: { type: string }
- *                   pincode: { type: string }
- *                   state: { type: string }
- *                   city: { type: string }
- *                   locality: { type: string, description: Optional; retained for compatibility }
- *                   country: { type: string, default: India }
- *                   latitude: { type: number }
- *                   longitude: { type: number }
- *               details: { type: object, description: Optional; pass an empty object when no type-specific details are provided }
- *               amenities: { type: array, description: Optional; pass an empty array when no amenities are selected, items: { type: string, description: Catalog amenity ID, slug, or name } }
- *               media: { type: array, description: Optional; pass an empty array when no media is provided, items: { type: object } }
+ *               location: { type: string, description: JSON object string containing address, district, pincode, state, city, and optional locality/country/coordinates, example: '{"address":"10 Main Road","district":"Ranipet","pincode":"632401","state":"Tamil Nadu","city":"Ranipet"}' }
+ *               details: { type: string, description: Optional JSON object string of type-specific details; blank input or an empty object means no details, example: '{"bhk":2,"bedrooms":2,"bathrooms":2}' }
+ *               amenities: { type: string, description: Optional JSON array string containing amenity IDs, slugs or names; blank input or an empty object means no amenities, example: '["balcony","gym"]' }
+ *               media: { type: string, description: Optional JSON array string of external media objects; preserves Google image URL support, example: '[{"type":"IMAGE","url":"https://images.example.com/property.jpg"}]' }
+ *               images:
+ *                 type: array
+ *                 description: Optional local property image files; up to 10 files, 5 MiB each.
+ *                 items:
+ *                   type: string
+ *                   format: binary
+ *           encoding:
+ *             images:
+ *               style: form
+ *               explode: true
  *     responses:
  *       "201": { description: Property created as draft or published listing }
  *       "400": { description: Invalid property data or unknown amenity catalog entry }
  *       "401": { description: Authentication required }
+ *       "413": { description: An image exceeds 5 MB, a multipart field exceeds 128 KB, or the request exceeds 51 MiB }
  */
-sellerPropertyRouter.post("/", propertyController.create);
+sellerPropertyRouter.post(
+  "/",
+  enforceImageUploadRequestLimit,
+  receivePropertyImages,
+  propertyController.create
+);
 sellerPropertyRouter.get("/:id", propertyController.getOwned);
 
 /**
@@ -339,6 +351,40 @@ sellerPropertyRouter.get("/:id", propertyController.getOwned);
  *         name: id
  *         required: true
  *         schema: { type: integer, minimum: 1 }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         multipart/form-data:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               slug: { type: string }
+ *               title: { type: string }
+ *               description: { type: string }
+ *               purpose: { type: string, enum: [SALE, RENT, LEASE] }
+ *               availability: { type: string, enum: [AVAILABLE, UNDER_OFFER, UNAVAILABLE] }
+ *               possessionStatus: { type: string, enum: [READY_TO_MOVE, UNDER_CONSTRUCTION, IMMEDIATE] }
+ *               verificationStatus: { type: string, enum: [UNVERIFIED, PENDING, VERIFIED] }
+ *               ownershipType: { type: string, enum: [FREEHOLD, LEASEHOLD, CO_OPERATIVE, POWER_OF_ATTORNEY] }
+ *               areaValue: { type: number }
+ *               areaUnit: { type: string, enum: [SQ_METER, SQ_FEET, ACRE, CENT, GROUND, HECTARE] }
+ *               price: { type: number }
+ *               currency: { type: string }
+ *               priceNegotiable: { type: boolean }
+ *               rentPeriod: { type: string, nullable: true, enum: [DAILY, WEEKLY, MONTHLY, YEARLY], description: Required when setting purpose to RENT; empty is treated as omitted }
+ *               deposit: { type: number, minimum: 0, description: Optional; an empty field is treated as omitted }
+ *               location: { type: string, description: JSON object string }
+ *               details: { type: string, description: Optional JSON object string; blank input or an empty object means no details }
+ *               amenities: { type: string, description: Optional JSON array string; blank input or an empty object means no amenities }
+ *               media: { type: string, description: Optional JSON array string of the media list to retain; omit to keep current images when adding files }
+ *               images:
+ *                 type: array
+ *                 description: Optional new local images, up to 10 files at 5 MiB each. When media is omitted, current images are retained.
+ *                 items: { type: string, format: binary }
+ *           encoding:
+ *             images:
+ *               style: form
+ *               explode: true
  *     responses:
  *       "200": { description: Property updated }
  *       "400": { description: Invalid property data or unknown amenity catalog entry }
@@ -357,7 +403,12 @@ sellerPropertyRouter.get("/:id", propertyController.getOwned);
  *       "200": { description: Property archived }
  *       "404": { description: Property not found or not owned by seller }
  */
-sellerPropertyRouter.patch("/:id", propertyController.update);
+sellerPropertyRouter.patch(
+  "/:id",
+  enforceImageUploadRequestLimit,
+  receivePropertyImages,
+  propertyController.update
+);
 
 /**
  * @openapi

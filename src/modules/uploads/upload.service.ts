@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import path from "node:path";
 import { open } from "node:fs/promises";
 import { env } from "../../config/env";
 import { localImageUploadStorage } from "../../services/local-image-upload-storage.service";
@@ -16,9 +17,24 @@ const imageMimeTypes = new Set<SupportedMediaMimeType>([
 ]);
 
 const detectImageMimeType = async (
-  filePath: string
+  filePath: string,
+  originalName: string,
+  declaredMimeType: string
 ): Promise<SupportedMediaMimeType> => {
-  const file = await open(filePath, "r");
+  let file;
+  try {
+    file = await open(filePath, "r");
+  } catch (error) {
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      error.code === "ENOENT"
+    ) {
+      throw new HttpError(400, "Uploaded image file is missing", [], { cause: error });
+    }
+    throw error;
+  }
   try {
     const header = Buffer.alloc(12);
     const { bytesRead } = await file.read(header, 0, header.length, 0);
@@ -29,11 +45,41 @@ const detectImageMimeType = async (
         "Uploaded file is not a valid JPEG, PNG, or WebP image"
       );
     }
+    const extension = path.extname(originalName).toLowerCase();
+    const extensionMimeType: Record<string, SupportedMediaMimeType> = {
+      ".jpg": "image/jpeg",
+      ".jpeg": "image/jpeg",
+      ".png": "image/png",
+      ".webp": "image/webp",
+    };
+    if (extensionMimeType[extension] !== mimeType) {
+      throw new HttpError(
+        400,
+        "Image file extension does not match its content"
+      );
+    }
+    if (
+      declaredMimeType !== "application/octet-stream" &&
+      declaredMimeType !== mimeType
+    ) {
+      throw new HttpError(
+        400,
+        "Image MIME type does not match its content"
+      );
+    }
     return mimeType;
   } finally {
     await file.close();
   }
 };
+
+const isStorageError = (error: unknown): boolean =>
+  typeof error === "object" &&
+  error !== null &&
+  "code" in error &&
+  ["EACCES", "EPERM", "ENOSPC", "EROFS", "ENOENT"].includes(
+    String(error.code)
+  );
 
 export const uploadService = {
   async upload(files: Express.Multer.File[]) {
@@ -46,7 +92,11 @@ export const uploadService = {
         storageKey: string;
       }[] = [];
       for (const file of files) {
-        const mimeType = await detectImageMimeType(file.path);
+        const mimeType = await detectImageMimeType(
+          file.path,
+          file.originalname,
+          file.mimetype
+        );
         images.push({
           file,
           mimeType,
@@ -89,6 +139,14 @@ export const uploadService = {
         throw new AggregateError(
           [error, ...cleanupErrors],
           "Image upload failed and temporary files could not all be removed",
+          { cause: error }
+        );
+      }
+      if (isStorageError(error)) {
+        throw new HttpError(
+          503,
+          "Image storage is unavailable or could not write uploaded images",
+          [],
           { cause: error }
         );
       }

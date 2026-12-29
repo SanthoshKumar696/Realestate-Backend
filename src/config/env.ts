@@ -12,9 +12,49 @@ for (const key of requiredEnv) {
 }
 
 const port = process.env.PORT === undefined ? 5000 : Number(process.env.PORT);
+const nodeEnv = process.env.NODE_ENV || "development";
+const configuredApiBaseUrl = process.env.API_BASE_URL?.trim();
+const apiBaseUrl = configuredApiBaseUrl || `http://localhost:${port}`;
 
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error("PORT must be an integer between 1 and 65535");
+}
+
+let parsedApiBaseUrl: URL;
+try {
+  parsedApiBaseUrl = new URL(apiBaseUrl);
+} catch {
+  throw new Error("API_BASE_URL must be an absolute HTTP or HTTPS URL");
+}
+
+if (
+  !["http:", "https:"].includes(parsedApiBaseUrl.protocol) ||
+  parsedApiBaseUrl.username ||
+  parsedApiBaseUrl.password ||
+  parsedApiBaseUrl.search ||
+  parsedApiBaseUrl.hash
+) {
+  throw new Error("API_BASE_URL must be an absolute HTTP or HTTPS URL without credentials, query, or fragment");
+}
+
+const apiHostname = parsedApiBaseUrl.hostname
+  .toLowerCase()
+  .replace(/^\[|\]$/g, "");
+const isLoopbackHost =
+  apiHostname === "localhost" ||
+  apiHostname.endsWith(".localhost") ||
+  apiHostname === "::1" ||
+  /^127(?:\.\d{1,3}){3}$/.test(apiHostname);
+
+if (
+  nodeEnv === "production" &&
+  (!configuredApiBaseUrl ||
+    parsedApiBaseUrl.protocol !== "https:" ||
+    isLoopbackHost)
+) {
+  throw new Error(
+    "API_BASE_URL must be configured as a publicly accessible HTTPS URL in production"
+  );
 }
 
 const smtpHost = process.env.SMTP_HOST?.trim();
@@ -49,13 +89,13 @@ if (smtpSecureValue !== undefined && !["true", "false"].includes(smtpSecureValue
 }
 
 export const env = {
-  NODE_ENV: process.env.NODE_ENV || "development",
+  NODE_ENV: nodeEnv,
   PORT: port,
   DATABASE_URL: process.env.DATABASE_URL!,
   JWT_ACCESS_SECRET: process.env.JWT_ACCESS_SECRET!,
   JWT_REFRESH_SECRET: process.env.JWT_REFRESH_SECRET!,
   CLIENT_URL: process.env.CLIENT_URL || "http://localhost:5173",
-  API_BASE_URL: process.env.API_BASE_URL || `http://localhost:${port}`,
+  API_BASE_URL: apiBaseUrl,
   MEDIA_STORAGE_PATH: mediaStoragePath
     ? path.resolve(mediaStoragePath)
     : path.resolve(__dirname, "../../uploads"),

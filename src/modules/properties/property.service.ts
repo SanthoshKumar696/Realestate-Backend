@@ -1,7 +1,12 @@
 import { ListingStatus, Prisma } from "@prisma/client";
+import path from "node:path";
+import { localImageUploadStorage } from "../../services/local-image-upload-storage.service";
 import { localMediaStorage } from "../../services/local-media-storage.service";
+import { uploadService } from "../uploads/upload.service";
 import { HttpError } from "../../utils/http-error";
+import { MAX_PROPERTY_MEDIA_ITEMS } from "../media/media.constants";
 import {
+  PropertyRecord,
   PropertyDetailRecord,
   propertyRepository,
 } from "./property.repository";
@@ -195,6 +200,38 @@ const resolveType = async (categoryName: string, typeName: string) => {
   return type;
 };
 
+const mergeMedia = (
+  ...groups: CreatePropertyInput["media"][]
+): CreatePropertyInput["media"] => {
+  const unique = new Map<string, CreatePropertyInput["media"][number]>();
+  for (const item of groups.flat()) {
+    if (!unique.has(item.url)) unique.set(item.url, item);
+  }
+  return [...unique.values()];
+};
+
+const removeUploadedImages = async (
+  images: { url: string }[],
+  cause: unknown
+): Promise<void> => {
+  const cleanupErrors: unknown[] = [];
+  for (const image of images) {
+    try {
+      const storageKey = path.basename(new URL(image.url).pathname);
+      await localImageUploadStorage.remove(storageKey);
+    } catch (error) {
+      cleanupErrors.push(error);
+    }
+  }
+  if (cleanupErrors.length) {
+    throw new AggregateError(
+      [cause, ...cleanupErrors],
+      "Property save failed and uploaded images could not all be removed",
+      { cause }
+    );
+  }
+};
+
 export const propertyService = {
   listCategories() {
     return propertyRepository.listCategories();
@@ -228,7 +265,11 @@ export const propertyService = {
     return property;
   },
 
-  async create(ownerId: number, input: CreatePropertyInput) {
+  async create(
+    ownerId: number,
+    input: CreatePropertyInput,
+    files: Express.Multer.File[] = []
+  ) {
     const propertyType = await resolveType(input.categoryName, input.typeName);
     const kind = detailsFor(propertyType.category.slug, propertyType.slug);
     if (!kind) {
@@ -237,13 +278,27 @@ export const propertyService = {
       }
       throw new HttpError(400, "Property type is not supported");
     }
-    return propertyRepository.create(
-      ownerId,
-      propertyType.categoryId,
-      propertyType.id,
-      input,
-      toDetailRecord(kind, input.details)
-    );
+    if (input.media.length + files.length > MAX_PROPERTY_MEDIA_ITEMS) {
+      throw new HttpError(
+        400,
+        `A property can have no more than ${MAX_PROPERTY_MEDIA_ITEMS} media items`
+      );
+    }
+    const uploadedImages = files.length
+      ? await uploadService.upload(files)
+      : [];
+    try {
+      return await propertyRepository.create(
+        ownerId,
+        propertyType.categoryId,
+        propertyType.id,
+        { ...input, media: mergeMedia(input.media, uploadedImages) },
+        toDetailRecord(kind, input.details)
+      );
+    } catch (error) {
+      await removeUploadedImages(uploadedImages, error);
+      throw error;
+    }
   },
 
   listOwned(ownerId: number, includeArchived: boolean) {
@@ -258,7 +313,12 @@ export const propertyService = {
     return property;
   },
 
-  async update(ownerId: number, id: number, input: UpdatePropertyInput) {
+  async update(
+    ownerId: number,
+    id: number,
+    input: UpdatePropertyInput,
+    files: Express.Multer.File[] = []
+  ) {
     const property = await propertyRepository.findOwned(ownerId, id);
     if (!property || property.lifecycle === "ARCHIVED") {
       throw new HttpError(404, "Property not found");
@@ -271,18 +331,51 @@ export const propertyService = {
       }
       detail = toDetailRecord(kind, input.details);
     }
+    const existingMedia = property.media.map((media) => ({
+      type: media.type,
+      url: media.url,
+      altText: media.altText ?? undefined,
+      sortOrder: media.sortOrder,
+    }));
+    const mediaToRetain = input.media ?? (files.length ? existingMedia : []);
+    if (mediaToRetain.length + files.length > MAX_PROPERTY_MEDIA_ITEMS) {
+      throw new HttpError(
+        400,
+        `A property can have no more than ${MAX_PROPERTY_MEDIA_ITEMS} media items`
+      );
+    }
+    const uploadedImages = files.length
+      ? await uploadService.upload(files)
+      : [];
+    const desiredMedia =
+      input.media !== undefined || files.length
+        ? mergeMedia(mediaToRetain, uploadedImages)
+        : undefined;
+    const repositoryInput =
+      desiredMedia === undefined ? input : { ...input, media: desiredMedia };
+    const updatedMedia = input.media;
+    const mediaAfterUpdate = desiredMedia ?? updatedMedia;
     const storedKeysToRemove =
-      input.media === undefined
+      mediaAfterUpdate === undefined
         ? []
         : property.media.flatMap((media) =>
-            media.storageKey ? [media.storageKey] : []
+            media.storageKey &&
+            !mediaAfterUpdate.some((updatedItem) => updatedItem.url === media.url)
+              ? [media.storageKey]
+              : []
           );
-    const updatedProperty = await propertyRepository.update(
-      ownerId,
-      id,
-      input,
-      detail
-    );
+    let updatedProperty: PropertyRecord;
+    try {
+      updatedProperty = await propertyRepository.update(
+        ownerId,
+        id,
+        repositoryInput,
+        detail
+      );
+    } catch (error) {
+      await removeUploadedImages(uploadedImages, error);
+      throw error;
+    }
     await Promise.all(
       storedKeysToRemove.map((storageKey) => localMediaStorage.remove(storageKey))
     );
